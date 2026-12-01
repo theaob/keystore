@@ -1,5 +1,6 @@
 package com.onurbaykal.keystoremanager.vault
 
+import com.onurbaykal.keystoremanager.R
 import android.content.Context
 import android.content.ContextWrapper
 import android.os.Build
@@ -17,7 +18,7 @@ import androidx.fragment.app.FragmentActivity
  * @param onError receives `null` when the user cancelled.
  */
 fun showUnlockPrompt(context: Context, title: String, onSuccess: () -> Unit, onError: (String?) -> Unit) {
-    val activity = context.findFragmentActivity() ?: return onError("Can't show the unlock prompt here")
+    val activity = context.findFragmentActivity() ?: return onError(context.getString(R.string.unlock_unavailable))
     val prompt = BiometricPrompt(
         activity,
         ContextCompat.getMainExecutor(activity),
@@ -41,7 +42,7 @@ fun showUnlockPrompt(context: Context, title: String, onSuccess: () -> Unit, onE
     prompt.authenticate(
         BiometricPrompt.PromptInfo.Builder()
             .setTitle(title)
-            .setSubtitle("Unlock to open the saved keystore")
+            .setSubtitle(activity.getString(R.string.unlock_subtitle))
             .setAllowedAuthenticators(authenticators)
             .build(),
     )

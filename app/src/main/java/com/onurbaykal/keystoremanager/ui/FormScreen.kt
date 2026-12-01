@@ -1,5 +1,8 @@
 package com.onurbaykal.keystoremanager.ui
 
+import com.onurbaykal.keystoremanager.core.KeystoreValidator
+import androidx.compose.ui.res.stringResource
+import com.onurbaykal.keystoremanager.R
 import androidx.compose.foundation.layout.Arrangement
 import com.onurbaykal.keystoremanager.core.CertificateProfile
 import androidx.compose.material3.TextButton
@@ -106,9 +109,9 @@ fun FormScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        SectionTitle("Keystore")
+        SectionTitle(stringResource(R.string.section_keystore))
 
-        Text("Format", style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.form_format), style = MaterialTheme.typography.labelLarge)
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             KeystoreFormat.entries.forEachIndexed { index, format ->
                 SegmentedButton(
@@ -120,9 +123,9 @@ fun FormScreen(
         }
         Text(
             if (form.format == KeystoreFormat.JKS) {
-                "Classic Java KeyStore (.jks), the format Android Studio's \"Generate Signed Bundle\" wizard expects."
+                stringResource(R.string.form_format_jks)
             } else {
-                "PKCS#12 (.p12), keytool's default since JDK 9. The key uses the store password."
+                stringResource(R.string.form_format_pkcs12)
             },
             style = MaterialTheme.typography.bodySmall,
         )
@@ -130,7 +133,7 @@ fun FormScreen(
         OutlinedTextField(
             value = form.alias,
             onValueChange = { value -> onFormChange { it.copy(alias = value) } },
-            label = { Text("Key alias") },
+            label = { Text(stringResource(R.string.form_alias)) },
             singleLine = true,
             isError = Field.ALIAS in errors,
             supportingText = errors[Field.ALIAS]?.let { message -> @Composable { Text(message) } },
@@ -139,7 +142,7 @@ fun FormScreen(
         )
 
         PasswordField(
-            label = "Store password",
+            label = stringResource(R.string.label_store_password),
             value = form.storePassword,
             error = errors[Field.STORE_PASSWORD],
             onValueChange = { value -> onFormChange { it.copy(storePassword = value) } },
@@ -152,11 +155,11 @@ fun FormScreen(
                     checked = form.keyPasswordSameAsStore,
                     onCheckedChange = { checked -> onFormChange { it.copy(keyPasswordSameAsStore = checked) } },
                 )
-                Text("Use store password for the key")
+                Text(stringResource(R.string.form_same_password))
             }
             if (!form.keyPasswordSameAsStore) {
                 PasswordField(
-                    label = "Key password",
+                    label = stringResource(R.string.label_key_password),
                     value = form.keyPassword,
                     error = errors[Field.KEY_PASSWORD],
                     onValueChange = { value -> onFormChange { it.copy(keyPassword = value) } },
@@ -165,7 +168,7 @@ fun FormScreen(
             }
         }
 
-        Text("Key algorithm", style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.form_algorithm), style = MaterialTheme.typography.labelLarge)
         // Two per row so every option is visible without sideways scrolling.
         KeyAlgorithm.entries.chunked(2).forEach { rowAlgorithms ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -180,23 +183,31 @@ fun FormScreen(
             }
         }
 
+        val validityMessage = errors[Field.VALIDITY] ?: if (state.showValidityWarning) {
+            stringResource(
+                R.string.validity_play_warning,
+                KeystoreValidator.PLAY_MIN_EXPIRY_YEAR,
+                KeystoreValidator.RECOMMENDED_VALIDITY_YEARS,
+            )
+        } else {
+            null
+        }
         OutlinedTextField(
             value = form.validityYears,
             onValueChange = { value ->
                 onFormChange { it.copy(validityYears = value.filter(Char::isDigit).take(3)) }
             },
-            label = { Text("Validity (years)") },
+            label = { Text(stringResource(R.string.form_validity)) },
             singleLine = true,
             isError = Field.VALIDITY in errors,
-            supportingText = (errors[Field.VALIDITY] ?: state.validityWarning)
-                ?.let { message -> @Composable { Text(message) } },
+            supportingText = validityMessage?.let { message -> @Composable { Text(message) } },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
             modifier = Modifier.fillMaxWidth(),
         )
 
-        SectionTitle("Certificate")
+        SectionTitle(stringResource(R.string.section_certificate))
         Text(
-            "Stored in the certificate and visible to anyone who inspects your app. At least one field is required.",
+            stringResource(R.string.form_certificate_intro),
             style = MaterialTheme.typography.bodySmall,
         )
         errors[Field.DISTINGUISHED_NAME]?.let {
@@ -212,18 +223,18 @@ fun FormScreen(
             onManage = { showManageProfiles = true },
         )
 
-        DnField("First and last name (CN)", form.commonName) { v -> onFormChange { it.copy(commonName = v) } }
-        DnField("Organizational unit (OU)", form.organizationalUnit) { v ->
+        DnField(stringResource(R.string.dn_cn), form.commonName) { v -> onFormChange { it.copy(commonName = v) } }
+        DnField(stringResource(R.string.dn_ou), form.organizationalUnit) { v ->
             onFormChange { it.copy(organizationalUnit = v) }
         }
-        DnField("Organization (O)", form.organization) { v -> onFormChange { it.copy(organization = v) } }
-        DnField("City or locality (L)", form.locality) { v -> onFormChange { it.copy(locality = v) } }
-        DnField("State or province (ST)", form.state) { v -> onFormChange { it.copy(state = v) } }
+        DnField(stringResource(R.string.dn_o), form.organization) { v -> onFormChange { it.copy(organization = v) } }
+        DnField(stringResource(R.string.dn_l), form.locality) { v -> onFormChange { it.copy(locality = v) } }
+        DnField(stringResource(R.string.dn_st), form.state) { v -> onFormChange { it.copy(state = v) } }
         OutlinedTextField(
             value = form.countryCode,
             onValueChange = { value -> onFormChange { it.copy(countryCode = value.take(2).uppercase()) } },
-            label = { Text("Country code (C)") },
-            placeholder = { Text("e.g. US") },
+            label = { Text(stringResource(R.string.dn_c)) },
+            placeholder = { Text(stringResource(R.string.dn_c_placeholder)) },
             singleLine = true,
             isError = Field.COUNTRY_CODE in errors,
             supportingText = errors[Field.COUNTRY_CODE]?.let { message -> @Composable { Text(message) } },
@@ -236,7 +247,7 @@ fun FormScreen(
 
         state.generationError?.let {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-                Text("Generation failed: $it", modifier = Modifier.padding(16.dp))
+                Text(stringResource(R.string.form_generation_failed, it), modifier = Modifier.padding(16.dp))
             }
         }
 
@@ -248,9 +259,9 @@ fun FormScreen(
             if (state.generating) {
                 CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.size(8.dp))
-                Text("Generating…")
+                Text(stringResource(R.string.form_generating))
             } else {
-                Text("Generate keystore")
+                Text(stringResource(R.string.form_generate))
             }
         }
     }
@@ -285,7 +296,7 @@ internal fun PasswordField(
     error: String?,
     onValueChange: (String) -> Unit,
     onGenerate: (() -> Unit)?,
-    hint: String = "At least 6 characters. Tap the dice for a strong random one.",
+    hint: String = stringResource(R.string.password_hint),
     imeAction: ImeAction = ImeAction.Next,
 ) {
     var visible by rememberSaveable { mutableStateOf(false) }
@@ -303,7 +314,9 @@ internal fun PasswordField(
                 IconButton(onClick = { visible = !visible }) {
                     Icon(
                         if (visible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                        contentDescription = if (visible) "Hide password" else "Show password",
+                        contentDescription = stringResource(
+                            if (visible) R.string.password_hide else R.string.password_show,
+                        ),
                     )
                 }
                 if (onGenerate != null) {
@@ -311,7 +324,7 @@ internal fun PasswordField(
                         onGenerate()
                         visible = true
                     }) {
-                        Icon(Icons.Filled.Casino, contentDescription = "Generate password")
+                        Icon(Icons.Filled.Casino, contentDescription = stringResource(R.string.password_generate))
                     }
                 }
             }
@@ -332,10 +345,10 @@ private fun ProfilePicker(
 ) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Profile", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.profile_label), style = MaterialTheme.typography.labelLarge)
             if (profiles.isEmpty()) {
                 Text(
-                    "Fill in the fields below once and save them as a profile to reuse them next time.",
+                    stringResource(R.string.profile_empty_hint),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -350,13 +363,15 @@ private fun ProfilePicker(
                 AssistChip(
                     onClick = onSaveNew,
                     enabled = canSave,
-                    label = { Text(if (selectedId == null) "Save as profile" else "Save as new profile") },
+                    label = {
+                        Text(stringResource(if (selectedId == null) R.string.profile_save else R.string.profile_save_new))
+                    },
                     leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null, Modifier.size(18.dp)) },
                 )
             }
             if (profiles.isNotEmpty()) {
                 TextButton(onClick = onManage, contentPadding = PaddingValues(horizontal = 0.dp)) {
-                    Text("Manage profiles")
+                    Text(stringResource(R.string.profile_manage))
                 }
             }
         }
@@ -368,18 +383,18 @@ private fun SaveProfileDialog(initialName: String, onDismiss: () -> Unit, onSave
     var name by rememberSaveable { mutableStateOf(initialName) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Save certificate profile") },
+        title = { Text(stringResource(R.string.profile_save_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "The certificate fields are saved under this name. Using an existing name updates that profile.",
+                    stringResource(R.string.profile_save_body),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.take(40) },
-                    label = { Text("Profile name") },
-                    placeholder = { Text("e.g. Personal, Example Apps") },
+                    label = { Text(stringResource(R.string.profile_name)) },
+                    placeholder = { Text(stringResource(R.string.profile_name_placeholder)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Words,
@@ -390,9 +405,11 @@ private fun SaveProfileDialog(initialName: String, onDismiss: () -> Unit, onSave
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(name) }, enabled = name.isNotBlank()) { Text("Save") }
+            TextButton(onClick = { onSave(name) }, enabled = name.isNotBlank()) {
+                Text(stringResource(R.string.action_save))
+            }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
@@ -404,10 +421,10 @@ private fun ManageProfilesDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Certificate profiles") },
+        title = { Text(stringResource(R.string.profiles_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                if (profiles.isEmpty()) Text("No profiles saved.")
+                if (profiles.isEmpty()) Text(stringResource(R.string.profiles_none))
                 profiles.forEach { profile ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -419,12 +436,15 @@ private fun ManageProfilesDialog(
                             )
                         }
                         IconButton(onClick = { onDelete(profile.id) }) {
-                            Icon(Icons.Filled.Delete, contentDescription = "Delete ${profile.name}")
+                            Icon(
+                                Icons.Filled.Delete,
+                                contentDescription = stringResource(R.string.delete_named, profile.name),
+                            )
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_done)) } },
     )
 }

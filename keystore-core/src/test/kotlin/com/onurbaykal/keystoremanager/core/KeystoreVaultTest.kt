@@ -121,6 +121,31 @@ class KeystoreVaultTest {
     }
 
     @Test
+    fun `save and backup history is listed without unlocking and survives re-saving`() {
+        val keystore = generate("upload")
+        val summary = vault.save(keystore, "upload.jks", "store-secret", "key-secret")
+        assertNull(summary.fileExportedAt)
+        assertNull(summary.lastBackupAt)
+
+        now = now.plusSeconds(60)
+        vault.markFileExported(summary.id)
+        now = now.plusSeconds(60)
+        vault.saveBackupPassphrase(summary.id, "passphrase", "upload.ksbackup")
+
+        // Listing reads only the plain metadata, so it works while the key is locked.
+        wrapper.locked = true
+        val listed = vault.list().single()
+        assertEquals(now.minusSeconds(60), listed.fileExportedAt)
+        assertEquals(now, listed.lastBackupAt)
+        assertEquals("upload.ksbackup", listed.lastBackupFile)
+
+        wrapper.locked = false
+        vault.save(keystore, "upload.jks", "store-secret", "key-secret")
+        assertEquals(listed.lastBackupAt, vault.list().single().lastBackupAt)
+        assertEquals(listed.fileExportedAt, vault.list().single().fileExportedAt)
+    }
+
+    @Test
     fun `wrapper failures propagate so the app can ask the user to unlock`() {
         val summary = vault.save(generate("upload"), "upload.jks", "store-secret", "key-secret")
         wrapper.locked = true

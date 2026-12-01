@@ -80,6 +80,7 @@ class ScreenshotTest {
             "backup somewhere else.",
         storedId = "00000000-0000-0000-0000-000000000000",
         backup = BackupRecord("tB7#q2-Lw9.zR4!mK8@xV3c", "upload.ksbackup", Instant.parse("2026-10-30T09:05:00Z")),
+        fileSavedAt = Instant.parse("2026-10-30T09:02:00Z"),
     )
 
     /** A vault with a few entries, using a software RSA key instead of the Android Keystore. */
@@ -88,7 +89,9 @@ class ScreenshotTest {
         var now = Instant.parse("2026-10-01T09:00:00Z")
         val dir = kotlin.io.path.createTempDirectory("vault").toFile()
         val vault = KeystoreVault(dir, wrapper, clock = { now })
-        vault.save(keystore, "upload.jks", "Xk7-pQ2.mR9!vT4_wZ8@hN3e", "Xk7-pQ2.mR9!vT4_wZ8@hN3e")
+        val upload = vault.save(keystore, "upload.jks", "Xk7-pQ2.mR9!vT4_wZ8@hN3e", "Xk7-pQ2.mR9!vT4_wZ8@hN3e")
+        now = now.plusSeconds(3_600)
+        vault.saveBackupPassphrase(upload.id, "tB7#q2-Lw9.zR4!mK8@xV3c", "upload.ksbackup")
         now = now.plusSeconds(86_400)
         val legacy = KeystoreGenerator().generate(
             KeystoreRequest(

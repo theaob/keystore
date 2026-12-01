@@ -1,5 +1,6 @@
 package com.onurbaykal.keystoremanager.ui
 
+import com.onurbaykal.keystoremanager.R
 import android.app.Application
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -87,6 +88,8 @@ data class KeystoreDetails(
     val storedId: String? = null,
     /** Passphrase of the latest `.ksbackup` made of this keystore, if known. */
     val backup: BackupRecord? = null,
+    /** When the keystore file was last saved out of the app, if known. */
+    val fileSavedAt: Instant? = null,
 )
 
 data class VaultState(
@@ -146,16 +149,11 @@ data class UiState(
     val vault: VaultState = VaultState(),
     val profiles: List<CertificateProfile> = emptyList(),
 ) {
-    val validityWarning: String?
+    /** True when the chosen validity ends before Google Play's minimum certificate expiry. */
+    val showValidityWarning: Boolean
         get() {
-            val years = form.validityYears.toIntOrNull() ?: return null
-            return if (KeystoreValidator.expiresTooEarlyForPlay(years, Year.now().value)) {
-                "Google Play requires the certificate to be valid until at least 22 October " +
-                    "${KeystoreValidator.PLAY_MIN_EXPIRY_YEAR}. " +
-                    "Use ${KeystoreValidator.RECOMMENDED_VALIDITY_YEARS}+ years."
-            } else {
-                null
-            }
+            val years = form.validityYears.toIntOrNull() ?: return false
+            return KeystoreValidator.expiresTooEarlyForPlay(years, Year.now().value)
         }
 }
 
@@ -286,7 +284,7 @@ class KeystoreViewModel(application: Application) : AndroidViewModel(application
         val errors = KeystoreValidator.validate(request)
         if (errors.isNotEmpty()) {
             request.wipe()
-            _state.update { state -> state.copy(errors = errors.associate { it.field to it.message }) }
+            _state.update { state -> state.copy(errors = errors.associate { it.field to message(it, request) }) }
             return
         }
 
@@ -323,14 +321,14 @@ class KeystoreViewModel(application: Application) : AndroidViewModel(application
                                     fileName = form.fileName,
                                     storePassword = form.storePassword,
                                     keyPassword = form.effectiveKeyPassword,
-                                    title = "Keystore ready",
+                                    title = str(R.string.title_keystore_ready),
                                     notice = if (storedId != null) {
-                                        STORED_NOTICE
+                                        str(R.string.notice_stored)
                                     } else {
-                                        "Couldn't keep this keystore in the app" +
-                                            (stored?.exceptionOrNull()?.message?.let { ": $it" } ?: "") +
-                                            ". Save the file and create an encrypted backup now: without " +
-                                            "the keystore and its passwords you can't publish updates."
+                                        str(
+                                            R.string.notice_not_stored,
+                                            stored?.exceptionOrNull()?.message?.let { ": $it" }.orEmpty(),
+                                        )
                                     },
                                     storedId = storedId,
                                 ),
@@ -357,7 +355,7 @@ class KeystoreViewModel(application: Application) : AndroidViewModel(application
                 outcome.fold(
                     onSuccess = { (name, bytes) ->
                         val error = if (KeystoreReader.detectFormat(bytes) == null) {
-                            "This file is not a JKS or PKCS12 keystore"
+                            str(R.string.error_not_keystore)
                         } else {
                             null
                         }
@@ -402,15 +400,14 @@ class KeystoreViewModel(application: Application) : AndroidViewModel(application
                                     fileName = safeFileName(current.fileName ?: "upload.${keystore.format.extension}"),
                                     storePassword = current.storePassword,
                                     keyPassword = keyPassword,
-                                    title = "Keystore verified",
-                                    notice = "The passwords unlock this keystore. Create an encrypted backup " +
-                                        "and keep copies in more than one place (e.g. cloud storage and a USB drive).",
+                                    title = str(R.string.title_keystore_verified),
+                                    notice = str(R.string.notice_verified),
                                 ),
                             ),
                         )
                     },
                     onFailure = { error ->
-                        val message = (error as? KeystoreLoadException)?.reason?.message ?: error.message
+                        val message = (error as? KeystoreLoadException)?.let { message(it.reason) } ?: error.message
                         state.copy(importing = state.importing.copy(busy = false, error = message))
                     },
                 )
@@ -461,20 +458,20 @@ class KeystoreViewModel(application: Application) : AndroidViewModel(application
                                     fileName = safeFileName(contents.fileName),
                                     storePassword = contents.storePassword,
                                     keyPassword = contents.keyPassword,
-                                    title = "Backup restored",
-                                    notice = if (contents.verified) {
-                                        "The backup is intact and its passwords unlock the keystore. Save the " +
-                                            "keystore file to use it for signing."
-                                    } else {
-                                        "This backup doesn't include the passwords, so they couldn't be " +
-                                            "checked. You'll need them from your password manager to sign."
-                                    },
+                                    title = str(R.string.title_backup_restored),
+                                    notice = str(
+                                        if (contents.verified) {
+                                            R.string.notice_restored_verified
+                                        } else {
+                                            R.string.notice_restored_unverified
+                                        },
+                                    ),
                                 ),
                             ),
                         )
                     },
                     onFailure = { error ->
-                        val message = (error as? BackupException)?.reason?.message ?: error.message
+                        val message = (error as? BackupException)?.let { message(it.reason) } ?: error.message
                         state.copy(restore = state.restore.copy(busy = false, error = message))
                     },
                 )
@@ -504,6 +501,7 @@ class KeystoreViewModel(application: Application) : AndroidViewModel(application
                         details.backup?.let { backup ->
                             vault.saveBackupPassphrase(it.id, backup.passphrase, backup.fileName)
                         }
+                        if (details.fileSavedAt != null) vault.markFileExported(it.id)
                     }
                 }
             }
@@ -512,7 +510,7 @@ class KeystoreViewModel(application: Application) : AndroidViewModel(application
                 val screen = state.screen
                 state.copy(
                     screen = if (summary != null && screen is Screen.Details && screen.details === details) {
-                        Screen.Details(details.copy(storedId = summary.id, notice = STORED_NOTICE))
+                        Screen.Details(details.copy(storedId = summary.id, notice = str(R.string.notice_stored)))
                     } else {
                         screen
                     },
@@ -541,9 +539,10 @@ class KeystoreViewModel(application: Application) : AndroidViewModel(application
                                     storePassword = entry.storePassword,
                                     keyPassword = entry.keyPassword,
                                     title = entry.summary.fileName,
-                                    notice = STORED_NOTICE,
+                                    notice = str(R.string.notice_stored),
                                     storedId = id,
                                     backup = entry.backup,
+                                    fileSavedAt = entry.summary.fileExportedAt,
                                 ),
                             ),
                         )
@@ -554,8 +553,7 @@ class KeystoreViewModel(application: Application) : AndroidViewModel(application
                             state.copy(
                                 vault = state.vault.copy(
                                     busyId = null,
-                                    error = "That unlock wasn't accepted for stored keys. Try again using your " +
-                                        "PIN, pattern or password.",
+                                    error = str(R.string.error_weak_unlock),
                                 ),
                             )
                         } else if (needsUnlock(error)) {
@@ -646,13 +644,29 @@ class KeystoreViewModel(application: Application) : AndroidViewModel(application
                 }.getOrNull()
             }
             val record = stored ?: BackupRecord(pending.passphrase, pending.fileName, Instant.now())
-            _state.update { state ->
-                val screen = state.screen
-                if (screen is Screen.Details && screen.details.keystore === details.keystore) {
-                    state.copy(screen = Screen.Details(screen.details.copy(backup = record)))
-                } else {
-                    state
-                }
+            updateShownDetails(details) { it.copy(backup = record) }
+            if (stored != null) refreshVault()
+        }
+    }
+
+    /** The keystore file was written somewhere outside the app; remember when. */
+    fun keystoreFileSaved(details: KeystoreDetails) {
+        val now = Instant.now()
+        updateShownDetails(details) { it.copy(fileSavedAt = now) }
+        val storedId = details.storedId ?: return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { runCatching { vault.markFileExported(storedId) } }
+            refreshVault()
+        }
+    }
+
+    private fun updateShownDetails(details: KeystoreDetails, change: (KeystoreDetails) -> KeystoreDetails) {
+        _state.update { state ->
+            val screen = state.screen
+            if (screen is Screen.Details && screen.details.keystore === details.keystore) {
+                state.copy(screen = Screen.Details(change(screen.details)))
+            } else {
+                state
             }
         }
     }
@@ -662,6 +676,40 @@ class KeystoreViewModel(application: Application) : AndroidViewModel(application
     override fun onCleared() {
         _state.value = UiState()
     }
+
+    private fun str(id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
+
+    /** Core validation messages are English-only, so the app maps each field to its own string. */
+    private fun message(error: ValidationError, request: KeystoreRequest): String = when (error.field) {
+        ValidationError.Field.ALIAS ->
+            str(if (request.alias.isBlank()) R.string.error_alias_required else R.string.error_alias_invalid)
+        ValidationError.Field.STORE_PASSWORD, ValidationError.Field.KEY_PASSWORD ->
+            str(R.string.error_password_short, KeystoreValidator.MIN_PASSWORD_LENGTH)
+        ValidationError.Field.VALIDITY ->
+            str(R.string.error_validity_range, KeystoreValidator.MIN_VALIDITY_YEARS, KeystoreValidator.MAX_VALIDITY_YEARS)
+        ValidationError.Field.DISTINGUISHED_NAME -> str(R.string.error_dn_empty)
+        ValidationError.Field.COUNTRY_CODE -> str(R.string.error_country_code)
+    }
+
+    private fun message(reason: KeystoreLoadException.Reason): String = str(
+        when (reason) {
+            KeystoreLoadException.Reason.NOT_A_KEYSTORE -> R.string.error_not_keystore
+            KeystoreLoadException.Reason.WRONG_STORE_PASSWORD -> R.string.error_wrong_store_password
+            KeystoreLoadException.Reason.WRONG_KEY_PASSWORD -> R.string.error_wrong_key_password
+            KeystoreLoadException.Reason.NO_PRIVATE_KEY -> R.string.error_no_private_key
+            KeystoreLoadException.Reason.KEY_CERTIFICATE_MISMATCH -> R.string.error_key_mismatch
+            KeystoreLoadException.Reason.UNSUPPORTED -> R.string.error_unsupported_keystore
+            KeystoreLoadException.Reason.CORRUPT -> R.string.error_keystore_damaged
+        },
+    )
+
+    private fun message(reason: BackupException.Reason): String = str(
+        when (reason) {
+            BackupException.Reason.WRONG_PASSPHRASE -> R.string.error_wrong_passphrase
+            BackupException.Reason.CORRUPT -> R.string.error_backup_damaged
+            BackupException.Reason.UNSUPPORTED_VERSION -> R.string.error_backup_newer
+        },
+    )
 
     private suspend fun readUri(uri: Uri, maxSize: Int): Pair<String, ByteArray> = withContext(Dispatchers.IO) {
         val resolver = getApplication<Application>().contentResolver
@@ -675,10 +723,10 @@ class KeystoreViewModel(application: Application) : AndroidViewModel(application
                 val read = input.read(buffer)
                 if (read < 0) break
                 out.write(buffer, 0, read)
-                if (out.size() > maxSize) error("File is too large")
+                if (out.size() > maxSize) error(str(R.string.error_file_too_large))
             }
             out.toByteArray()
-        } ?: error("Could not open the file")
+        } ?: error(str(R.string.error_file_open))
         name to bytes
     }
 
@@ -693,9 +741,6 @@ class KeystoreViewModel(application: Application) : AndroidViewModel(application
     )
 
     private companion object {
-        const val STORED_NOTICE = "Kept in this app, encrypted and unlocked with your fingerprint or screen " +
-            "lock. It's deleted if you uninstall the app or lose this phone, so also save the file and " +
-            "create an encrypted backup somewhere else."
         const val MAX_KEYSTORE_SIZE = 1024 * 1024
         const val MAX_BACKUP_SIZE = 8 * 1024 * 1024
     }

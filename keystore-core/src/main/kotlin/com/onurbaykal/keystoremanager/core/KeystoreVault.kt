@@ -39,6 +39,11 @@ data class VaultEntrySummary(
     val notAfter: Instant,
     val sha1: String,
     val hasPasswords: Boolean,
+    /** When the keystore file was last saved out of the app, if ever. */
+    val fileExportedAt: Instant? = null,
+    /** When the latest `.ksbackup` of this entry was saved, if ever, and its file name. */
+    val lastBackupAt: Instant? = null,
+    val lastBackupFile: String? = null,
 )
 
 /** The passphrase of the most recent `.ksbackup` made of an entry. */
@@ -80,13 +85,13 @@ class KeystoreVault(
     fun save(keystore: KeystoreFile, fileName: String, storePassword: String?, keyPassword: String?): VaultEntrySummary {
         directory.mkdirs()
         val keystoreSha256 = sha256Hex(keystore.bytes)
-        val id = directory.listFiles { file -> file.name.endsWith(META_SUFFIX) }
+        val previous = directory.listFiles { file -> file.name.endsWith(META_SUFFIX) }
             .orEmpty()
             .firstNotNullOfOrNull { file ->
                 runCatching { readMeta(file) }.getOrNull()
                     ?.takeIf { it.getProperty("keystoreSha256") == keystoreSha256 }
-                    ?.getProperty("id")
-            } ?: UUID.randomUUID().toString()
+            }
+        val id = previous?.getProperty("id") ?: UUID.randomUUID().toString()
 
         val info = keystore.info
         val meta = Properties().apply {
@@ -102,6 +107,8 @@ class KeystoreVault(
             setProperty("keystoreSha256", keystoreSha256)
             setProperty("certificate", Base64.getEncoder().encodeToString(keystore.certificate.encoded))
             setProperty("hasPasswords", (storePassword != null).toString())
+            // Re-saving the same keystore keeps its save and backup history.
+            HISTORY_KEYS.forEach { key -> previous?.getProperty(key)?.let { setProperty(key, it) } }
         }
         val secret = Properties().apply {
             setProperty("keystore", Base64.getEncoder().encodeToString(keystore.bytes))
@@ -155,7 +162,23 @@ class KeystoreVault(
             setProperty("createdAt", record.createdAt.toString())
         }
         writeAtomically(File(directory, id + BACKUP_SUFFIX), encrypt(toBytes(properties)))
+        updateMeta(id) {
+            setProperty("lastBackupAt", record.createdAt.toString())
+            setProperty("lastBackupFile", record.fileName)
+        }
         return record
+    }
+
+    /** Records that the keystore file of entry [id] was just saved out of the app. */
+    fun markFileExported(id: String): VaultEntrySummary =
+        updateMeta(id) { setProperty("fileExportedAt", clock().toString()) }
+
+    private fun updateMeta(id: String, change: Properties.() -> Unit): VaultEntrySummary {
+        val file = metaFile(id)
+        if (!file.exists()) throw VaultException("Stored keystore not found")
+        val meta = readMeta(file).apply(change)
+        writeAtomically(file, toBytes(meta))
+        return meta.toSummary()
     }
 
     fun delete(id: String) {
@@ -198,6 +221,9 @@ class KeystoreVault(
             notAfter = Instant.parse(required("notAfter")),
             sha1 = required("sha1"),
             hasPasswords = getProperty("hasPasswords").toBoolean(),
+            fileExportedAt = getProperty("fileExportedAt")?.let { runCatching { Instant.parse(it) }.getOrNull() },
+            lastBackupAt = getProperty("lastBackupAt")?.let { runCatching { Instant.parse(it) }.getOrNull() },
+            lastBackupFile = getProperty("lastBackupFile"),
         )
     }
 
@@ -267,6 +293,7 @@ class KeystoreVault(
         const val META_SUFFIX = ".meta"
         const val SECRET_SUFFIX = ".enc"
         const val BACKUP_SUFFIX = ".backup"
+        val HISTORY_KEYS = listOf("fileExportedAt", "lastBackupAt", "lastBackupFile")
         const val AES_KEY_LENGTH = 32
         const val GCM_IV_LENGTH = 12
         const val GCM_TAG_BITS = 128

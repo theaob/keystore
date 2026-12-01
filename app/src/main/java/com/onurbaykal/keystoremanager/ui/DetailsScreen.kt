@@ -49,6 +49,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.CheckCircle
 import com.onurbaykal.keystoremanager.ui.theme.LocalAccentText
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
@@ -70,6 +76,8 @@ fun DetailsScreen(
     onPendingBackupHandled: (saved: Boolean) -> Unit,
     vault: VaultState,
     onKeepInApp: (KeystoreDetails) -> Unit,
+    onKeystoreFileSaved: (KeystoreDetails) -> Unit,
+    onDeleteStored: (id: String) -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
@@ -81,7 +89,9 @@ fun DetailsScreen(
 
     val saveKeystore = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream"),
-    ) { uri -> uri?.let { writeFile(context, it, keystore.bytes, "Keystore saved") } }
+    ) { uri ->
+        if (uri != null && writeFile(context, uri, keystore.bytes, "Keystore saved")) onKeystoreFileSaved(details)
+    }
     val savePem = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/x-pem-file"),
     ) { uri -> uri?.let { writeFile(context, it, info.pem.toByteArray(), "Certificate saved") } }
@@ -96,6 +106,30 @@ fun DetailsScreen(
     // As soon as an encrypted backup is ready, ask where to save it.
     LaunchedEffect(backup.pending) {
         backup.pending?.let { saveBackup.launch(it.fileName) }
+    }
+
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    val storedId = details.storedId
+    if (confirmDelete && storedId != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            icon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+            title = { Text("Delete ${details.fileName}?") },
+            text = {
+                Text(
+                    "This removes it and its passwords from the app permanently. Make sure you have the " +
+                        "keystore file or a .${KeystoreBackup.EXTENSION} backup somewhere else: without it you " +
+                        "can't publish updates signed with this key.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    onDeleteStored(storedId)
+                }) { Text("Delete ${details.fileName}", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+        )
     }
 
     if (showBackupDialog) {
@@ -124,18 +158,22 @@ fun DetailsScreen(
             }
         }
 
-        Button(onClick = { saveKeystore.launch(details.fileName) }, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Filled.Save, contentDescription = null)
-            Spacer(Modifier.size(8.dp))
-            Text("Save ${details.fileName}")
-        }
+        SafetyStatus(details, dateFormat)
+
+        // Backing up is what protects the key, so it's the one primary action.
         BusyButton(
             text = "Create encrypted backup",
             busy = backup.creating,
             enabled = backup.pending == null,
             onClick = { showBackupDialog = true },
+            icon = Icons.Filled.Backup,
         )
         ErrorText(backup.error?.let { "Backup failed: $it" })
+        FilledTonalButton(onClick = { saveKeystore.launch(details.fileName) }, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Filled.Save, contentDescription = null)
+            Spacer(Modifier.size(8.dp))
+            Text("Save ${details.fileName}")
+        }
         if (details.storedId == null) {
             OutlinedButton(
                 onClick = { onKeepInApp(details) },
@@ -152,10 +190,12 @@ fun DetailsScreen(
             }
             ErrorText(vault.error?.let { "Couldn't keep it in the app: $it" })
         }
-        OutlinedButton(
+        TextButton(
             onClick = { savePem.launch(KeystoreBackup.certificateFileName(details.fileName)) },
             modifier = Modifier.fillMaxWidth(),
         ) {
+            Icon(Icons.Filled.Description, contentDescription = null)
+            Spacer(Modifier.size(8.dp))
             Text("Export upload certificate (.pem)")
         }
 
@@ -237,6 +277,65 @@ fun DetailsScreen(
                 Text("Copy Base64 (${base64.length} chars)")
             }
         }
+
+        if (storedId != null) {
+            OutlinedButton(
+                onClick = { confirmDelete = true },
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(Icons.Filled.Delete, contentDescription = null)
+                Spacer(Modifier.size(8.dp))
+                Text("Delete from this app")
+            }
+        }
+    }
+}
+
+/** Whether this keystore exists anywhere outside the app: the thing that protects against losing it. */
+@Composable
+private fun SafetyStatus(details: KeystoreDetails, dateFormat: DateTimeFormatter) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val backup = details.backup
+            StatusLine(
+                done = backup != null,
+                text = if (backup != null) {
+                    "Backed up ${dateFormat.format(backup.createdAt)} · ${backup.fileName}"
+                } else {
+                    "Not backed up yet"
+                },
+            )
+            val fileSavedAt = details.fileSavedAt
+            StatusLine(
+                done = fileSavedAt != null,
+                text = if (fileSavedAt != null) {
+                    "Keystore file saved ${dateFormat.format(fileSavedAt)}"
+                } else {
+                    "Keystore file not saved outside the app"
+                },
+            )
+        }
+    }
+}
+
+@Composable
+internal fun StatusLine(done: Boolean, text: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.semantics(mergeDescendants = true) {},
+    ) {
+        Icon(
+            if (done) Icons.Filled.CheckCircle else Icons.Filled.Warning,
+            contentDescription = if (done) "Done" else "Warning",
+            tint = if (done) LocalAccentText.current else MaterialTheme.colorScheme.error,
+            modifier = Modifier.size(20.dp),
+        )
+        Text(text, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -334,7 +433,8 @@ private fun InfoRow(
 ) {
     val context = LocalContext.current
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+        // Read label and value as one item with a screen reader.
+        Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
             Text(label, style = MaterialTheme.typography.labelMedium)
             SelectionContainer {
                 Text(
@@ -359,7 +459,8 @@ private fun SecretRow(label: String, value: String) {
     val context = LocalContext.current
     var revealed by rememberSaveable(label) { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+        // Read label and value as one item with a screen reader.
+        Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
             Text(label, style = MaterialTheme.typography.labelMedium)
             if (revealed) {
                 SelectionContainer { Text(value, style = MaterialTheme.typography.bodyMedium) }

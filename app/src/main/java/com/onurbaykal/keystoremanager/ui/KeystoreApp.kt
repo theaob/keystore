@@ -130,6 +130,8 @@ fun KeystoreApp(viewModel: KeystoreViewModel = viewModel()) {
                 onPendingBackupHandled = viewModel::pendingBackupHandled,
                 vault = state.vault,
                 onKeepInApp = viewModel::keepInApp,
+                onKeystoreFileSaved = viewModel::keystoreFileSaved,
+                onDeleteStored = viewModel::deleteStored,
                 contentPadding = padding,
             )
         }

@@ -87,6 +87,8 @@ data class KeystoreDetails(
     val storedId: String? = null,
     /** Passphrase of the latest `.ksbackup` made of this keystore, if known. */
     val backup: BackupRecord? = null,
+    /** When the keystore file was last saved out of the app, if known. */
+    val fileSavedAt: Instant? = null,
 )
 
 data class VaultState(
@@ -504,6 +506,7 @@ class KeystoreViewModel(application: Application) : AndroidViewModel(application
                         details.backup?.let { backup ->
                             vault.saveBackupPassphrase(it.id, backup.passphrase, backup.fileName)
                         }
+                        if (details.fileSavedAt != null) vault.markFileExported(it.id)
                     }
                 }
             }
@@ -544,6 +547,7 @@ class KeystoreViewModel(application: Application) : AndroidViewModel(application
                                     notice = STORED_NOTICE,
                                     storedId = id,
                                     backup = entry.backup,
+                                    fileSavedAt = entry.summary.fileExportedAt,
                                 ),
                             ),
                         )
@@ -646,13 +650,29 @@ class KeystoreViewModel(application: Application) : AndroidViewModel(application
                 }.getOrNull()
             }
             val record = stored ?: BackupRecord(pending.passphrase, pending.fileName, Instant.now())
-            _state.update { state ->
-                val screen = state.screen
-                if (screen is Screen.Details && screen.details.keystore === details.keystore) {
-                    state.copy(screen = Screen.Details(screen.details.copy(backup = record)))
-                } else {
-                    state
-                }
+            updateShownDetails(details) { it.copy(backup = record) }
+            if (stored != null) refreshVault()
+        }
+    }
+
+    /** The keystore file was written somewhere outside the app; remember when. */
+    fun keystoreFileSaved(details: KeystoreDetails) {
+        val now = Instant.now()
+        updateShownDetails(details) { it.copy(fileSavedAt = now) }
+        val storedId = details.storedId ?: return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { runCatching { vault.markFileExported(storedId) } }
+            refreshVault()
+        }
+    }
+
+    private fun updateShownDetails(details: KeystoreDetails, change: (KeystoreDetails) -> KeystoreDetails) {
+        _state.update { state ->
+            val screen = state.screen
+            if (screen is Screen.Details && screen.details.keystore === details.keystore) {
+                state.copy(screen = Screen.Details(change(screen.details)))
+            } else {
+                state
             }
         }
     }

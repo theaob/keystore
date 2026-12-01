@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.onurbaykal.keystoremanager.core.KeystoreBackup
@@ -165,10 +166,19 @@ internal fun ErrorText(error: String?) {
 }
 
 @Composable
-internal fun BusyButton(text: String, busy: Boolean, enabled: Boolean, onClick: () -> Unit) {
+internal fun BusyButton(
+    text: String,
+    busy: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    icon: ImageVector? = null,
+) {
     Button(onClick = onClick, enabled = enabled && !busy, modifier = Modifier.fillMaxWidth()) {
         if (busy) {
             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+            Spacer(Modifier.size(8.dp))
+        } else if (icon != null) {
+            Icon(icon, contentDescription = null)
             Spacer(Modifier.size(8.dp))
         }
         Text(text)

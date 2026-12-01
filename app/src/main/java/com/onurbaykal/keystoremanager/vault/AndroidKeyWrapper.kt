@@ -1,5 +1,6 @@
 package com.onurbaykal.keystoremanager.vault
 
+import com.onurbaykal.keystoremanager.R
 import android.app.KeyguardManager
 import android.content.Context
 import android.os.Build
@@ -36,7 +37,7 @@ class AndroidKeyWrapper(private val context: Context) : KeyWrapper {
 
     override fun unwrap(wrapped: ByteArray): ByteArray {
         val privateKey = keyStore().getKey(ALIAS, null) as? PrivateKey
-            ?: throw VaultException("The app's storage key is missing, so saved keystores can't be opened")
+            ?: throw VaultException(context.getString(R.string.error_vault_key_missing))
         return try {
             Cipher.getInstance(TRANSFORMATION).run {
                 init(Cipher.DECRYPT_MODE, privateKey, OAEP)
@@ -44,8 +45,7 @@ class AndroidKeyWrapper(private val context: Context) : KeyWrapper {
             }
         } catch (e: KeyPermanentlyInvalidatedException) {
             throw VaultException(
-                "Your screen lock was removed or changed in a way that invalidated the storage key. " +
-                    "Saved keystores can no longer be opened; restore them from a .ksbackup file.",
+                context.getString(R.string.error_vault_key_invalidated),
                 e,
             )
         }
@@ -62,7 +62,7 @@ class AndroidKeyWrapper(private val context: Context) : KeyWrapper {
     private fun createKeyPair() {
         val keyguard = context.getSystemService(KeyguardManager::class.java)
         if (!keyguard.isDeviceSecure) {
-            throw VaultException("Set up a screen lock (PIN, pattern or password) to keep keystores in the app")
+            throw VaultException(context.getString(R.string.error_no_screen_lock))
         }
         val spec = KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
             .setKeySize(2048)

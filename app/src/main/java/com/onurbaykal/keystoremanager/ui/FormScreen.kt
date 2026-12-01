@@ -1,5 +1,6 @@
 package com.onurbaykal.keystoremanager.ui
 
+import com.onurbaykal.keystoremanager.core.KeystoreValidator
 import androidx.compose.ui.res.stringResource
 import com.onurbaykal.keystoremanager.R
 import androidx.compose.foundation.layout.Arrangement
@@ -182,6 +183,15 @@ fun FormScreen(
             }
         }
 
+        val validityMessage = errors[Field.VALIDITY] ?: if (state.showValidityWarning) {
+            stringResource(
+                R.string.validity_play_warning,
+                KeystoreValidator.PLAY_MIN_EXPIRY_YEAR,
+                KeystoreValidator.RECOMMENDED_VALIDITY_YEARS,
+            )
+        } else {
+            null
+        }
         OutlinedTextField(
             value = form.validityYears,
             onValueChange = { value ->
@@ -190,8 +200,7 @@ fun FormScreen(
             label = { Text(stringResource(R.string.form_validity)) },
             singleLine = true,
             isError = Field.VALIDITY in errors,
-            supportingText = (errors[Field.VALIDITY] ?: state.validityWarning)
-                ?.let { message -> @Composable { Text(message) } },
+            supportingText = validityMessage?.let { message -> @Composable { Text(message) } },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
             modifier = Modifier.fillMaxWidth(),
         )

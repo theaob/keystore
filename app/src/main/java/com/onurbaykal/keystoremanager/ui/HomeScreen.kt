@@ -1,5 +1,7 @@
 package com.onurbaykal.keystoremanager.ui
 
+import androidx.compose.ui.res.stringResource
+import com.onurbaykal.keystoremanager.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -35,7 +37,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import com.onurbaykal.keystoremanager.ui.theme.LocalAccentText
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
-import com.onurbaykal.keystoremanager.core.KeystoreBackup
 import com.onurbaykal.keystoremanager.core.VaultEntrySummary
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -62,30 +63,30 @@ fun HomeScreen(
             // First run: the three ways in, explained.
             HomeCard(
                 icon = Icons.Filled.Add,
-                title = "Create a new keystore",
-                description = "Generate a JKS or PKCS12 upload key for signing your app bundle.",
+                title = stringResource(R.string.home_create_title),
+                description = stringResource(R.string.home_create_description),
                 onClick = { onOpen(Screen.Generate) },
             )
             HomeCard(
                 icon = Icons.Filled.Backup,
-                title = "Back up an existing keystore",
-                description = "Check a .jks or .p12 file's passwords, then back it up or keep it in the app.",
+                title = stringResource(R.string.home_import_title),
+                description = stringResource(R.string.home_import_description),
                 onClick = { onOpen(Screen.Import) },
             )
             HomeCard(
                 icon = Icons.Filled.Restore,
-                title = "Restore from a backup",
-                description = "Open a .${KeystoreBackup.EXTENSION} file to get the keystore and its passwords back.",
+                title = stringResource(R.string.home_restore_title),
+                description = stringResource(R.string.home_restore_description),
                 onClick = { onOpen(Screen.Restore) },
             )
-            SectionHeading("Saved in this app", Modifier.padding(top = 8.dp))
+            SectionHeading(stringResource(R.string.home_saved_heading), Modifier.padding(top = 8.dp))
             Text(
-                "Keystores you create are kept here, encrypted and unlocked with your fingerprint or screen lock.",
+                stringResource(R.string.home_saved_empty),
                 style = MaterialTheme.typography.bodyMedium,
             )
         } else {
             // Returning users mostly open a saved keystore, so the list comes first.
-            SectionHeading("Saved in this app")
+            SectionHeading(stringResource(R.string.home_saved_heading))
             vault.entries.forEach { entry ->
                 SavedKeystoreCard(
                     entry = entry,
@@ -94,14 +95,13 @@ fun HomeScreen(
                 )
             }
             Text(
-                "Stored only on this phone. Uninstalling the app or losing the phone deletes them, so keep " +
-                    "backups elsewhere too.",
+                stringResource(R.string.home_saved_footnote),
                 style = MaterialTheme.typography.bodySmall,
             )
-            SectionHeading("Add a keystore", Modifier.padding(top = 8.dp))
-            CompactAction(Icons.Filled.Add, "Create a new keystore") { onOpen(Screen.Generate) }
-            CompactAction(Icons.Filled.Backup, "Back up an existing keystore") { onOpen(Screen.Import) }
-            CompactAction(Icons.Filled.Restore, "Restore from a backup") { onOpen(Screen.Restore) }
+            SectionHeading(stringResource(R.string.home_add_heading), Modifier.padding(top = 8.dp))
+            CompactAction(Icons.Filled.Add, stringResource(R.string.home_create_title)) { onOpen(Screen.Generate) }
+            CompactAction(Icons.Filled.Backup, stringResource(R.string.home_import_title)) { onOpen(Screen.Import) }
+            CompactAction(Icons.Filled.Restore, stringResource(R.string.home_restore_title)) { onOpen(Screen.Restore) }
         }
     }
 }
@@ -172,7 +172,7 @@ private fun SavedKeystoreCard(entry: VaultEntrySummary, busy: Boolean, onOpen: (
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Text(
-                    "Valid until ${dateFormat.format(entry.notAfter)}",
+                    stringResource(R.string.valid_until, dateFormat.format(entry.notAfter)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -182,11 +182,11 @@ private fun SavedKeystoreCard(entry: VaultEntrySummary, busy: Boolean, onOpen: (
                 ) {
                     val backedUp = entry.lastBackupAt
                     if (backedUp != null) {
-                        StatusChip("Backed up ${dateFormat.format(backedUp)}", warning = false)
+                        StatusChip(stringResource(R.string.chip_backed_up, dateFormat.format(backedUp)), warning = false)
                     } else {
-                        StatusChip("Not backed up", warning = true)
+                        StatusChip(stringResource(R.string.chip_not_backed_up), warning = true)
                     }
-                    if (!entry.hasPasswords) StatusChip("No passwords", warning = false)
+                    if (!entry.hasPasswords) StatusChip(stringResource(R.string.chip_no_passwords), warning = false)
                 }
             }
         }

@@ -45,10 +45,10 @@ fun KeystoreApp(viewModel: KeystoreViewModel = viewModel()) {
     val unlockFor = state.vault.unlockFor
     LaunchedEffect(unlockFor) {
         if (unlockFor != null) {
-            val name = state.vault.entries.firstOrNull { it.id == unlockFor }?.fileName ?: "keystore"
+            val name = state.vault.entries.firstOrNull { it.id == unlockFor }?.fileName ?: context.getString(R.string.keystore_fallback_name)
             showUnlockPrompt(
                 context = context,
-                title = "Open $name",
+                title = context.getString(R.string.unlock_title, name),
                 onSuccess = viewModel::unlockSucceeded,
                 onError = viewModel::unlockFailed,
             )
@@ -62,9 +62,9 @@ fun KeystoreApp(viewModel: KeystoreViewModel = viewModel()) {
                     Text(
                         when (screen) {
                             Screen.Home -> stringResource(R.string.app_name)
-                            Screen.Generate -> "New keystore"
-                            Screen.Import -> "Back up a keystore"
-                            Screen.Restore -> "Restore a backup"
+                            Screen.Generate -> stringResource(R.string.title_new_keystore)
+                            Screen.Import -> stringResource(R.string.title_import)
+                            Screen.Restore -> stringResource(R.string.title_restore)
                             is Screen.Details -> screen.details.title
                         },
                     )
@@ -72,14 +72,14 @@ fun KeystoreApp(viewModel: KeystoreViewModel = viewModel()) {
                 navigationIcon = {
                     if (screen != Screen.Home) {
                         IconButton(onClick = viewModel::goHome) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                         }
                     }
                 },
                 actions = {
                     if (screen == Screen.Home && privacyOptionsRequired) {
                         IconButton(onClick = { context.findActivity()?.let(Ads::showPrivacyOptions) }) {
-                            Icon(Icons.Filled.PrivacyTip, contentDescription = "Ad privacy settings")
+                            Icon(Icons.Filled.PrivacyTip, contentDescription = stringResource(R.string.action_ad_privacy))
                         }
                     }
                 },
@@ -154,6 +154,6 @@ internal fun copyToClipboard(context: Context, label: String, text: String, sens
     clipboard.setPrimaryClip(clip)
     // Android 13+ shows its own confirmation.
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-        Toast.makeText(context, "$label copied", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.copied, label), Toast.LENGTH_SHORT).show()
     }
 }

@@ -1,5 +1,7 @@
 package com.onurbaykal.keystoremanager.ui
 
+import androidx.compose.ui.res.stringResource
+import com.onurbaykal.keystoremanager.R
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -30,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import com.onurbaykal.keystoremanager.core.KeystoreBackup
 
 @Composable
 fun ImportScreen(
@@ -46,20 +47,19 @@ fun ImportScreen(
 
     FlowColumn(contentPadding) {
         Text(
-            "Choose the keystore you sign with and enter its passwords. The app checks they unlock the key, " +
-                "so the backup is guaranteed to be usable.",
+            stringResource(R.string.import_intro),
             style = MaterialTheme.typography.bodyMedium,
         )
-        FilePickerButton(state.fileName, "Choose keystore file") { picker.launch(arrayOf("*/*")) }
+        FilePickerButton(state.fileName, stringResource(R.string.import_choose_file)) { picker.launch(arrayOf("*/*")) }
 
         if (state.bytes != null) {
             PasswordField(
-                label = "Store password",
+                label = stringResource(R.string.label_store_password),
                 value = state.storePassword,
                 error = null,
                 onValueChange = { value -> onChange { it.copy(storePassword = value) } },
                 onGenerate = null,
-                hint = "The password of the keystore file",
+                hint = stringResource(R.string.import_store_password_hint),
                 imeAction = if (state.separateKeyPassword) ImeAction.Next else ImeAction.Done,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -67,16 +67,16 @@ fun ImportScreen(
                     checked = state.separateKeyPassword,
                     onCheckedChange = { checked -> onChange { it.copy(separateKeyPassword = checked) } },
                 )
-                Text("The key has a different password")
+                Text(stringResource(R.string.import_separate_key_password))
             }
             if (state.separateKeyPassword) {
                 PasswordField(
-                    label = "Key password",
+                    label = stringResource(R.string.label_key_password),
                     value = state.keyPassword,
                     error = null,
                     onValueChange = { value -> onChange { it.copy(keyPassword = value) } },
                     onGenerate = null,
-                    hint = "The password of the key inside the keystore",
+                    hint = stringResource(R.string.import_key_password_hint),
                     imeAction = ImeAction.Done,
                 )
             }
@@ -84,7 +84,7 @@ fun ImportScreen(
 
         ErrorText(state.error)
         BusyButton(
-            text = "Verify keystore",
+            text = stringResource(R.string.import_verify),
             busy = state.busy,
             enabled = state.bytes != null && state.storePassword.isNotEmpty(),
             onClick = onVerify,
@@ -106,27 +106,26 @@ fun RestoreScreen(
 
     FlowColumn(contentPadding) {
         Text(
-            "Open a .${KeystoreBackup.EXTENSION} backup created by this app and enter the passphrase you chose " +
-                "when you made it.",
+            stringResource(R.string.restore_intro),
             style = MaterialTheme.typography.bodyMedium,
         )
-        FilePickerButton(state.fileName, "Choose backup file") { picker.launch(arrayOf("*/*")) }
+        FilePickerButton(state.fileName, stringResource(R.string.restore_choose_file)) { picker.launch(arrayOf("*/*")) }
 
         if (state.bytes != null) {
             PasswordField(
-                label = "Backup passphrase",
+                label = stringResource(R.string.label_backup_passphrase),
                 value = state.passphrase,
                 error = null,
                 onValueChange = { value -> onChange { it.copy(passphrase = value) } },
                 onGenerate = null,
-                hint = "Not the keystore password: the one used to encrypt the backup",
+                hint = stringResource(R.string.restore_passphrase_hint),
                 imeAction = ImeAction.Done,
             )
         }
 
         ErrorText(state.error)
         BusyButton(
-            text = "Restore",
+            text = stringResource(R.string.restore_action),
             busy = state.busy,
             enabled = state.bytes != null && state.passphrase.isNotEmpty(),
             onClick = onRestore,

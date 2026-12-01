@@ -1,5 +1,7 @@
 package com.onurbaykal.keystoremanager.ui
 
+import androidx.compose.ui.res.stringResource
+import com.onurbaykal.keystoremanager.R
 import android.content.Context
 import android.net.Uri
 import android.widget.Toast
@@ -87,19 +89,23 @@ fun DetailsScreen(
     val dateFormat = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withZone(ZoneId.systemDefault()) }
     var showBackupDialog by rememberSaveable { mutableStateOf(false) }
 
+    // Resolved here because the file-picker callbacks below aren't composable.
+    val keystoreSavedMessage = stringResource(R.string.saved_keystore)
+    val certificateSavedMessage = stringResource(R.string.saved_certificate)
+    val backupSavedMessage = stringResource(R.string.saved_backup)
     val saveKeystore = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream"),
     ) { uri ->
-        if (uri != null && writeFile(context, uri, keystore.bytes, "Keystore saved")) onKeystoreFileSaved(details)
+        if (uri != null && writeFile(context, uri, keystore.bytes, keystoreSavedMessage)) onKeystoreFileSaved(details)
     }
     val savePem = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/x-pem-file"),
-    ) { uri -> uri?.let { writeFile(context, it, info.pem.toByteArray(), "Certificate saved") } }
+    ) { uri -> uri?.let { writeFile(context, it, info.pem.toByteArray(), certificateSavedMessage) } }
     val saveBackup = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream"),
     ) { uri ->
         val pending = backup.pending
-        val saved = uri != null && pending != null && writeFile(context, uri, pending.bytes, "Backup saved")
+        val saved = uri != null && pending != null && writeFile(context, uri, pending.bytes, backupSavedMessage)
         onPendingBackupHandled(saved)
     }
 
@@ -114,21 +120,24 @@ fun DetailsScreen(
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             icon = { Icon(Icons.Filled.Delete, contentDescription = null) },
-            title = { Text("Delete ${details.fileName}?") },
+            title = { Text(stringResource(R.string.delete_confirm_title, details.fileName)) },
             text = {
-                Text(
-                    "This removes it and its passwords from the app permanently. Make sure you have the " +
-                        "keystore file or a .${KeystoreBackup.EXTENSION} backup somewhere else: without it you " +
-                        "can't publish updates signed with this key.",
-                )
+                Text(stringResource(R.string.delete_confirm_body))
             },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
                     onDeleteStored(storedId)
-                }) { Text("Delete ${details.fileName}", color = MaterialTheme.colorScheme.error) }
+                }) {
+                    Text(
+                        stringResource(R.string.delete_named, details.fileName),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
         )
     }
 
@@ -162,17 +171,17 @@ fun DetailsScreen(
 
         // Backing up is what protects the key, so it's the one primary action.
         BusyButton(
-            text = "Create encrypted backup",
+            text = stringResource(R.string.details_create_backup),
             busy = backup.creating,
             enabled = backup.pending == null,
             onClick = { showBackupDialog = true },
             icon = Icons.Filled.Backup,
         )
-        ErrorText(backup.error?.let { "Backup failed: $it" })
+        ErrorText(backup.error?.let { stringResource(R.string.details_backup_failed, it) })
         FilledTonalButton(onClick = { saveKeystore.launch(details.fileName) }, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Filled.Save, contentDescription = null)
             Spacer(Modifier.size(8.dp))
-            Text("Save ${details.fileName}")
+            Text(stringResource(R.string.details_save_file, details.fileName))
         }
         if (details.storedId == null) {
             OutlinedButton(
@@ -186,9 +195,9 @@ fun DetailsScreen(
                     Icon(Icons.Filled.Key, contentDescription = null)
                 }
                 Spacer(Modifier.size(8.dp))
-                Text("Keep in this app")
+                Text(stringResource(R.string.details_keep_in_app))
             }
-            ErrorText(vault.error?.let { "Couldn't keep it in the app: $it" })
+            ErrorText(vault.error?.let { stringResource(R.string.details_keep_failed, it) })
         }
         TextButton(
             onClick = { savePem.launch(KeystoreBackup.certificateFileName(details.fileName)) },
@@ -196,33 +205,40 @@ fun DetailsScreen(
         ) {
             Icon(Icons.Filled.Description, contentDescription = null)
             Spacer(Modifier.size(8.dp))
-            Text("Export upload certificate (.pem)")
+            Text(stringResource(R.string.details_export_certificate))
         }
 
-        Section("Keystore") {
-            InfoRow("Format", keystore.format.displayName)
-            InfoRow("Alias", keystore.alias)
-            details.storePassword?.let { SecretRow("Store password", it) } ?: InfoRow("Store password", "Not known")
-            details.keyPassword?.let { SecretRow("Key password", it) } ?: InfoRow("Key password", "Not known")
+        Section(stringResource(R.string.section_keystore)) {
+            InfoRow(stringResource(R.string.label_format), keystore.format.displayName)
+            InfoRow(stringResource(R.string.label_alias), keystore.alias)
+            val storePasswordLabel = stringResource(R.string.label_store_password)
+            val keyPasswordLabel = stringResource(R.string.label_key_password)
+            val notKnown = stringResource(R.string.value_not_known)
+            details.storePassword?.let { SecretRow(storePasswordLabel, it) } ?: InfoRow(storePasswordLabel, notKnown)
+            details.keyPassword?.let { SecretRow(keyPasswordLabel, it) } ?: InfoRow(keyPasswordLabel, notKnown)
             details.backup?.let { record ->
                 SecretRow(
-                    "Backup passphrase (${record.fileName}, ${dateFormat.format(record.createdAt)})",
+                    stringResource(
+                        R.string.label_backup_passphrase_of,
+                        record.fileName,
+                        dateFormat.format(record.createdAt),
+                    ),
                     record.passphrase,
                 )
             }
         }
 
-        Section("Certificate") {
-            InfoRow("Owner", info.subject)
-            InfoRow("Serial number", info.serialNumberHex)
-            InfoRow("Valid from", dateFormat.format(info.notBefore))
-            InfoRow("Valid until", dateFormat.format(info.notAfter))
-            InfoRow("Key", "${info.publicKeyAlgorithm} · ${info.signatureAlgorithm}")
+        Section(stringResource(R.string.section_certificate)) {
+            InfoRow(stringResource(R.string.label_owner), info.subject)
+            InfoRow(stringResource(R.string.label_serial), info.serialNumberHex)
+            InfoRow(stringResource(R.string.label_valid_from), dateFormat.format(info.notBefore))
+            InfoRow(stringResource(R.string.label_valid_until), dateFormat.format(info.notAfter))
+            InfoRow(stringResource(R.string.label_key), "${info.publicKeyAlgorithm} · ${info.signatureAlgorithm}")
         }
 
-        Section("Fingerprints") {
+        Section(stringResource(R.string.section_fingerprints)) {
             Text(
-                "Register these in Firebase, Google Sign-In / Maps API key restrictions, or Play Console.",
+                stringResource(R.string.fingerprints_intro),
                 style = MaterialTheme.typography.bodySmall,
             )
             InfoRow("SHA-1", info.sha1, monospace = true, displayValue = groupFingerprint(info.sha1))
@@ -231,14 +247,14 @@ fun DetailsScreen(
         }
 
         Section("keystore.properties") {
-            Text("Put this next to settings.gradle and keep it out of git.", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.properties_intro), style = MaterialTheme.typography.bodySmall)
             CodeBlock(
                 label = "keystore.properties",
                 code = SigningSnippets.keystoreProperties(
                     fileName = details.fileName,
                     alias = keystore.alias,
-                    storePassword = details.storePassword ?: "<store password>",
-                    keyPassword = details.keyPassword ?: "<key password>",
+                    storePassword = details.storePassword ?: stringResource(R.string.placeholder_store_password),
+                    keyPassword = details.keyPassword ?: stringResource(R.string.placeholder_key_password),
                 ),
                 sensitive = details.storePassword != null,
                 maskedCode = if (details.storePassword != null) {
@@ -250,31 +266,39 @@ fun DetailsScreen(
         }
 
         Section("app/build.gradle.kts") {
-            CodeBlock("Gradle signing config", SigningSnippets.gradleKts(keystore.format), sensitive = false)
+            CodeBlock(
+                stringResource(R.string.label_gradle_config),
+                SigningSnippets.gradleKts(keystore.format),
+                sensitive = false,
+            )
             Text(
-                "Then run ./gradlew bundleRelease to get a signed app-release.aab.",
+                stringResource(R.string.gradle_then_run),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
 
-        Section("Manual signing") {
-            CodeBlock("jarsigner command", SigningSnippets.jarsignerCommand(details.fileName, keystore.alias), false)
+        Section(stringResource(R.string.section_manual_signing)) {
+            CodeBlock(
+                stringResource(R.string.label_jarsigner),
+                SigningSnippets.jarsignerCommand(details.fileName, keystore.alias),
+                sensitive = false,
+            )
         }
 
-        Section("CI secret") {
+        Section(stringResource(R.string.section_ci_secret)) {
             Text(
-                "Base64 of the keystore file, for a GitHub Actions or other CI secret. Decode it with " +
-                    "`echo \"\$SECRET\" | base64 -d > ${details.fileName}`.",
+                stringResource(R.string.ci_secret_intro, details.fileName),
                 style = MaterialTheme.typography.bodySmall,
             )
             val base64 = remember(keystore) { SigningSnippets.base64(keystore.bytes) }
+            val base64Label = stringResource(R.string.label_base64)
             OutlinedButton(
-                onClick = { copyToClipboard(context, "Keystore (Base64)", base64, sensitive = true) },
+                onClick = { copyToClipboard(context, base64Label, base64, sensitive = true) },
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Icon(Icons.Filled.ContentCopy, contentDescription = null)
                 Spacer(Modifier.size(8.dp))
-                Text("Copy Base64 (${base64.length} chars)")
+                Text(stringResource(R.string.copy_base64, base64.length))
             }
         }
 
@@ -286,7 +310,7 @@ fun DetailsScreen(
             ) {
                 Icon(Icons.Filled.Delete, contentDescription = null)
                 Spacer(Modifier.size(8.dp))
-                Text("Delete from this app")
+                Text(stringResource(R.string.details_delete))
             }
         }
     }
@@ -304,18 +328,18 @@ private fun SafetyStatus(details: KeystoreDetails, dateFormat: DateTimeFormatter
             StatusLine(
                 done = backup != null,
                 text = if (backup != null) {
-                    "Backed up ${dateFormat.format(backup.createdAt)} · ${backup.fileName}"
+                    stringResource(R.string.status_backed_up, dateFormat.format(backup.createdAt), backup.fileName)
                 } else {
-                    "Not backed up yet"
+                    stringResource(R.string.status_not_backed_up)
                 },
             )
             val fileSavedAt = details.fileSavedAt
             StatusLine(
                 done = fileSavedAt != null,
                 text = if (fileSavedAt != null) {
-                    "Keystore file saved ${dateFormat.format(fileSavedAt)}"
+                    stringResource(R.string.status_file_saved, dateFormat.format(fileSavedAt))
                 } else {
-                    "Keystore file not saved outside the app"
+                    stringResource(R.string.status_file_not_saved)
                 },
             )
         }
@@ -331,7 +355,7 @@ internal fun StatusLine(done: Boolean, text: String) {
     ) {
         Icon(
             if (done) Icons.Filled.CheckCircle else Icons.Filled.Warning,
-            contentDescription = if (done) "Done" else "Warning",
+            contentDescription = stringResource(if (done) R.string.status_done else R.string.status_warning),
             tint = if (done) LocalAccentText.current else MaterialTheme.colorScheme.error,
             modifier = Modifier.size(20.dp),
         )
@@ -355,30 +379,28 @@ internal fun BackupDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Filled.Backup, contentDescription = null) },
-        title = { Text("Encrypted backup") },
+        title = { Text(stringResource(R.string.backup_dialog_title)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    "The backup contains the keystore, its certificate and a README, encrypted with AES-256. " +
-                        "Choose a passphrase you won't lose: without it the backup can't be opened. The app also " +
-                        "remembers it with this keystore once the backup is saved.",
+                    stringResource(R.string.backup_dialog_body),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 PasswordField(
-                    label = "Backup passphrase",
+                    label = stringResource(R.string.label_backup_passphrase),
                     value = passphrase,
                     error = null,
                     onValueChange = { passphrase = it },
                     onGenerate = { passphrase = String(PasswordGenerator.generate(32)) },
-                    hint = "At least ${KeystoreBackup.MIN_PASSPHRASE_LENGTH} characters",
+                    hint = stringResource(R.string.backup_passphrase_hint, KeystoreBackup.MIN_PASSPHRASE_LENGTH),
                 )
                 PasswordField(
-                    label = "Repeat passphrase",
+                    label = stringResource(R.string.backup_repeat_passphrase),
                     value = confirmation,
-                    error = if (mismatch) "Passphrases don't match" else null,
+                    error = if (mismatch) stringResource(R.string.backup_passphrase_mismatch) else null,
                     onValueChange = { confirmation = it },
                     onGenerate = null,
                     hint = "",
@@ -387,11 +409,14 @@ internal fun BackupDialog(
                 if (passwordsKnown) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = includePasswords, onCheckedChange = { includePasswords = it })
-                        Text("Include the keystore passwords", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            stringResource(R.string.backup_include_passwords),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
                     }
                 }
                 Text(
-                    "Can also be decrypted without this app:\n${KeystoreBackup.OPENSSL_DECRYPT_COMMAND}",
+                    stringResource(R.string.backup_openssl, KeystoreBackup.OPENSSL_DECRYPT_COMMAND),
                     style = MaterialTheme.typography.bodySmall,
                     fontFamily = FontFamily.Monospace,
                 )
@@ -401,9 +426,9 @@ internal fun BackupDialog(
             TextButton(
                 onClick = { onConfirm(passphrase, includePasswords) },
                 enabled = !tooShort && confirmation == passphrase,
-            ) { Text("Create backup") }
+            ) { Text(stringResource(R.string.backup_create)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
@@ -445,7 +470,7 @@ private fun InfoRow(
             }
         }
         IconButton(onClick = { copyToClipboard(context, label, value, sensitive) }) {
-            Icon(Icons.Filled.ContentCopy, contentDescription = "Copy $label")
+            Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.copy_named, label))
         }
     }
 }
@@ -458,6 +483,7 @@ private fun InfoRow(
 private fun SecretRow(label: String, value: String) {
     val context = LocalContext.current
     var revealed by rememberSaveable(label) { mutableStateOf(false) }
+    val hiddenDescription = stringResource(R.string.secret_hidden, label)
     Row(verticalAlignment = Alignment.CenterVertically) {
         // Read label and value as one item with a screen reader.
         Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
@@ -468,13 +494,13 @@ private fun SecretRow(label: String, value: String) {
                 Text(
                     MASK,
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.semantics { contentDescription = "$label hidden" },
+                    modifier = Modifier.semantics { contentDescription = hiddenDescription },
                 )
             }
         }
         RevealButton(label, revealed) { revealed = !revealed }
         IconButton(onClick = { copyToClipboard(context, label, value, sensitive = true) }) {
-            Icon(Icons.Filled.ContentCopy, contentDescription = "Copy $label")
+            Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.copy_named, label))
         }
     }
 }
@@ -484,7 +510,7 @@ private fun RevealButton(label: String, revealed: Boolean, onToggle: () -> Unit)
     IconButton(onClick = onToggle) {
         Icon(
             if (revealed) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-            contentDescription = if (revealed) "Hide $label" else "Show $label",
+            contentDescription = stringResource(if (revealed) R.string.hide_named else R.string.show_named, label),
         )
     }
 }
@@ -511,7 +537,7 @@ private fun CodeBlock(label: String, code: String, sensitive: Boolean, maskedCod
             )
             Column {
                 IconButton(onClick = { copyToClipboard(context, label, code, sensitive) }) {
-                    Icon(Icons.Filled.ContentCopy, contentDescription = "Copy $label")
+                    Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.copy_named, label))
                 }
                 if (maskedCode != null) RevealButton(label, revealed) { revealed = !revealed }
             }
@@ -527,9 +553,9 @@ private fun groupFingerprint(fingerprint: String): String =
 private fun writeFile(context: Context, uri: Uri, bytes: ByteArray, message: String): Boolean {
     val result = runCatching {
         context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) }
-            ?: error("Could not open file")
+            ?: error(context.getString(R.string.could_not_open_file))
     }
-    val text = result.fold({ message }, { "Save failed: ${it.message}" })
+    val text = result.fold({ message }, { context.getString(R.string.save_failed, it.message.orEmpty()) })
     Toast.makeText(context, text, Toast.LENGTH_LONG).show()
     return result.isSuccess
 }

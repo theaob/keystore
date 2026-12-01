@@ -95,7 +95,6 @@ fun KeystoreApp(viewModel: KeystoreViewModel = viewModel()) {
                 vault = state.vault,
                 onOpen = viewModel::open,
                 onOpenStored = viewModel::openStored,
-                onDeleteStored = viewModel::deleteStored,
                 contentPadding = padding,
             )
             Screen.Generate -> FormScreen(

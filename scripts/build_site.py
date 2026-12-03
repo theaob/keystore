@@ -12,6 +12,16 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "_site"
 LISTING = ROOT / "fastlane/metadata/android/en-US"
 TEMPLATE = (ROOT / "site/template.html").read_text(encoding="utf-8")
+PLAY_URL = "https://play.google.com/store/apps/details?id=com.onurbaykal.keystoremanager"
+PLAY_BADGE = (
+    f'<p><a class="play-badge" aria-label="Get it on Google Play" href="{PLAY_URL}">'
+    '<svg viewBox="0 0 30 33" aria-hidden="true">'
+    '<path d="M1.2.6 16.6 16.3 1.2 32a2 2 0 0 1-.7-1.6V2.2c0-.7.3-1.2.7-1.6Z" fill="#00d7fe"/>'
+    '<path d="m21.8 21.5-5.2-5.2 5.2-5.3 6.2 3.6c1.8 1 1.8 2.6 0 3.6l-6.2 3.3Z" fill="#ffce00"/>'
+    '<path d="M21.8 21.5 16.6 16.3 1.2 32c.6.6 1.5.7 2.6.1l18-10.6Z" fill="#ff3a44"/>'
+    '<path d="M21.8 11 3.8.5C2.7-.1 1.8 0 1.2.6l15.4 15.7L21.8 11Z" fill="#00f076"/>'
+    "</svg><span><small>Get it on</small><b>Google Play</b></span></a></p>"
+)
 
 
 def page(path: str, title: str, description: str, body_html: str) -> None:
@@ -40,7 +50,7 @@ def main() -> None:
         "",
         "Keystore Manager",
         short,
-        f"<h1>Keystore Manager</h1><p><strong>{html.escape(short)}</strong></p>{intro}"
+        f"<h1>Keystore Manager</h1><p><strong>{html.escape(short)}</strong></p>{PLAY_BADGE}{intro}"
         '<p><a href="privacy/">Privacy policy</a></p>',
     )
     (OUT / ".nojekyll").touch()

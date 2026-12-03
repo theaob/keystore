@@ -4,6 +4,8 @@ An Android app that creates the signing keystore you need to sign an Android App
 for Google Play, without a computer or `keytool`. Keys never leave the device; the only network
 use is an AdMob banner on the home screen.
 
+**[Get it on Google Play](https://play.google.com/store/apps/details?id=com.onurbaykal.keystoremanager)**
+
 It produces the same thing as:
 
 ```sh

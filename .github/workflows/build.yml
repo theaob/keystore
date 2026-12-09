@@ -19,11 +19,19 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Robolectric downloads its Android runtime jars from Maven Central at test time into
+      # ~/.m2, which setup-gradle doesn't cache; re-downloading them every run got rate-limited (429).
+      - name: Cache Robolectric runtime
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+
       - name: Test keystore core
         run: ./gradlew :keystore-core:test
 
       - name: Test app logic
-        run: ./gradlew :app:testDebugUnitTest --tests 'com.onurbaykal.keystoremanager.ui.KeystoreViewModelTest' --tests 'com.onurbaykal.keystoremanager.ui.theme.ThemeContrastTest'
+        run: ./gradlew :app:testDebugUnitTest --tests 'com.onurbaykal.keystoremanager.ui.KeystoreViewModelTest' --tests 'com.onurbaykal.keystoremanager.ui.theme.ThemeContrastTest' --tests 'com.onurbaykal.keystoremanager.ui.EdgeToEdgeTest'
 
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug

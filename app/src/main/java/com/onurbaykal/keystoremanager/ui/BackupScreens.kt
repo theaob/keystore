@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -138,8 +137,8 @@ private fun FlowColumn(contentPadding: PaddingValues, content: @Composable () ->
     Column(
         modifier = Modifier
             .fillMaxSize()
+            // contentPadding already includes the keyboard (Scaffold uses safeDrawing insets).
             .padding(contentPadding)
-            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),

@@ -29,3 +29,7 @@ EVERYTHING YOU NEED TO SIGN
 
 PRIVATE BY DESIGN
 Your keys and passwords never leave your device unless you save a file somewhere yourself. No accounts. Key management works fully offline. The app is free and shows a small banner ad on its home screen only, never next to your keys or passwords.
+
+DEVELOPER
+Website: https://theaob.github.io
+Privacy policy: https://theaob.github.io/keystore/privacy/

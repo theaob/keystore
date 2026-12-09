@@ -15,6 +15,8 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         // Passwords are shown on screen; keep them out of screenshots and the recents preview.
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        // Draw behind the system bars on every Android version, as Android 15+ does by default for
+        // apps targeting SDK 35+. KeystoreApp pads its content for the bars, cutouts and keyboard.
         enableEdgeToEdge()
         setContent {
             KeystoreTheme {

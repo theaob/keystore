@@ -23,7 +23,7 @@ jobs:
         run: ./gradlew :keystore-core:test
 
       - name: Test app logic
-        run: ./gradlew :app:testDebugUnitTest --tests 'com.onurbaykal.keystoremanager.ui.KeystoreViewModelTest' --tests 'com.onurbaykal.keystoremanager.ui.theme.ThemeContrastTest'
+        run: ./gradlew :app:testDebugUnitTest --tests 'com.onurbaykal.keystoremanager.ui.KeystoreViewModelTest' --tests 'com.onurbaykal.keystoremanager.ui.theme.ThemeContrastTest' --tests 'com.onurbaykal.keystoremanager.ui.EdgeToEdgeTest'
 
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug

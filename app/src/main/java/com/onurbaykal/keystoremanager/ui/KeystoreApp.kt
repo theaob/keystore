@@ -1,5 +1,10 @@
 package com.onurbaykal.keystoremanager.ui
 
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.WindowInsets
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
@@ -9,7 +14,6 @@ import android.os.PersistableBundle
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.Icons
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -55,9 +59,14 @@ fun KeystoreApp(viewModel: KeystoreViewModel = viewModel()) {
         }
     }
 
+    // Edge-to-edge (the default when targeting Android 15+): pad for the "safe drawing" area, which
+    // covers the status and navigation bars, display cutouts (e.g. a camera notch in landscape)
+    // and the keyboard, so nothing is drawn under them.
     Scaffold(
+        contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
+                windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
                 title = {
                     Text(
                         when (screen) {
@@ -87,7 +96,13 @@ fun KeystoreApp(viewModel: KeystoreViewModel = viewModel()) {
         },
         // Ads only on the home screen, never next to keys or passwords.
         bottomBar = {
-            if (screen == Screen.Home) BannerAd(Modifier.navigationBarsPadding())
+            if (screen == Screen.Home) {
+                BannerAd(
+                    Modifier.windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+                    ),
+                )
+            }
         },
     ) { padding ->
         when (screen) {

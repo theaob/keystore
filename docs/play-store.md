@@ -87,6 +87,10 @@ Check the final list under **App bundle explorer → Permissions** after uploadi
   with a build warning, until both are set.
 - **Link the app:** in AdMob → Apps → App settings, link it to the Play listing once it's
   published.
+- **Developer website (needed for app-ads.txt):** in Play Console → **Store settings** → Store
+  listing contact details, set **Website** to `https://theaob.github.io`. AdMob reads that field,
+  not the description, to find `app-ads.txt`. The full description also lists the website for
+  people reading the listing.
 - **app-ads.txt:** AdMob verifies the app through `app-ads.txt` at the root of the developer
   website set in Play Console. Use `https://theaob.github.io` as the developer website and
   publish `app-ads.txt` at `https://theaob.github.io/app-ads.txt`. That means a

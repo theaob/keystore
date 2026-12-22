@@ -16,7 +16,7 @@
     <string name="home_import_description">Check a .jks or .p12 file\'s passwords, then back it up or keep it in the app.</string>
     <string name="home_restore_title">Restore from a backup</string>
     <string name="home_restore_description">Open a .ksbackup file to get the keystore and its passwords back.</string>
-    <string name="home_saved_heading">Saved in this app</string>
+    <string name="home_saved_heading">Your keystores</string>
     <string name="home_saved_empty">Keystores you create are kept here, encrypted and unlocked with your fingerprint or screen lock.</string>
     <string name="home_saved_footnote">Stored only on this phone. Uninstalling the app or losing the phone deletes them, so keep backups elsewhere too.</string>
     <string name="home_add_heading">Add a keystore</string>
@@ -50,8 +50,8 @@
     <string name="dn_cn">First and last name (CN)</string>
     <string name="dn_ou">Organizational unit (OU)</string>
     <string name="dn_o">Organization (O)</string>
-    <string name="dn_l">City or locality (L)</string>
-    <string name="dn_st">State or province (ST)</string>
+    <string name="dn_l">City (L)</string>
+    <string name="dn_st">State (ST)</string>
     <string name="dn_c">Country code (C)</string>
     <string name="dn_c_placeholder">e.g. US</string>
     <string name="form_generation_failed">Generation failed: %1$s</string>
@@ -74,7 +74,7 @@
     <string name="action_cancel">Cancel</string>
     <string name="action_done">Done</string>
     <string name="profiles_title">Certificate profiles</string>
-    <string name="profiles_none">No profiles saved.</string>
+    <string name="profiles_none">No profiles yet</string>
     <string name="delete_named">Delete %1$s</string>
     <string name="saved_keystore">Keystore saved</string>
     <string name="saved_certificate">Certificate saved</string>
@@ -161,4 +161,88 @@
     <string name="error_vault_key_missing">The app\'s storage key is missing, so saved keystores can\'t be opened</string>
     <string name="error_vault_key_invalidated">Your screen lock was removed or changed in a way that invalidated the storage key. Saved keystores can no longer be opened; restore them from a .ksbackup file.</string>
     <string name="error_no_screen_lock">Set up a screen lock (PIN, pattern or password) to keep keystores in the app</string>
+    <!-- Navigation -->
+    <string name="tab_keystores">Keystores</string>
+    <string name="tab_profiles">Profiles</string>
+    <string name="tab_settings">Settings</string>
+    <string name="fab_new_keystore">New keystore</string>
+    <string name="fab_new_profile">New profile</string>
+    <string name="action_next">Next</string>
+
+    <!-- Home -->
+    <string name="home_welcome_title">Sign your Android apps with confidence</string>
+    <string name="home_get_started">Get started</string>
+    <string name="home_import_short">Back up a keystore</string>
+    <string name="home_restore_short">Restore a backup</string>
+    <plurals name="home_keystore_count">
+        <item quantity="one">%1$d keystore</item>
+        <item quantity="other">%1$d keystores</item>
+    </plurals>
+    <plurals name="home_need_backup">
+        <item quantity="one">%1$d needs an encrypted backup</item>
+        <item quantity="other">%1$d need an encrypted backup</item>
+    </plurals>
+    <string name="home_all_backed_up">All backed up</string>
+
+    <!-- New keystore wizard -->
+    <string name="step_key">Key</string>
+    <string name="step_certificate">Certificate</string>
+    <string name="step_password">Password</string>
+    <string name="step_state_done">Done, tap to go back</string>
+    <string name="step_state_current">Current step</string>
+    <string name="step_state_upcoming">Not started</string>
+    <string name="step_key_title">Choose the key</string>
+    <string name="step_key_body">The defaults suit a Google Play upload key. Change them only if you need to.</string>
+    <string name="form_alias_hint">Saved as %1$s</string>
+    <string name="form_validity_hint">Google Play recommends 25 years or more</string>
+    <string name="algorithm_rsa2048">Recommended</string>
+    <string name="algorithm_rsa3072">Stronger</string>
+    <string name="algorithm_rsa4096">Strongest, slower</string>
+    <string name="algorithm_ec">Small and fast</string>
+    <string name="step_certificate_title">Who owns the key</string>
+    <string name="step_password_title">Protect it</string>
+    <string name="step_password_body">The keystore is kept in this app with its passwords, so a long random one is best.</string>
+    <string name="summary_title">Summary</string>
+    <string name="summary_file">File</string>
+    <string name="summary_validity">Validity</string>
+    <string name="summary_years">%1$s years</string>
+
+    <!-- Profiles -->
+    <string name="profiles_intro">Certificate owner details you reuse. Pick one when creating a keystore instead of typing them again.</string>
+    <string name="profiles_empty_body">Tap New profile, or save the details while creating a keystore.</string>
+    <string name="profile_use">New keystore</string>
+    <string name="profile_new_title">New profile</string>
+    <string name="profile_edit_title">Edit profile</string>
+    <string name="profile_delete_body">Keystores already created with it are not affected.</string>
+    <string name="edit_named">Edit %1$s</string>
+
+    <!-- Settings -->
+    <string name="security_title">How your keys are protected</string>
+    <string name="security_encrypted">Saved keystores and their passwords are encrypted with a key kept in the Android Keystore, which can\'t be exported.</string>
+    <string name="security_unlock">Opening a saved keystore needs your fingerprint or screen lock.</string>
+    <string name="security_screenshots">Screenshots and the recent-apps preview are blocked.</string>
+    <string name="security_device">Your keys and passwords never leave this phone unless you save or copy them yourself. Android cloud backup is off.</string>
+    <string name="settings_about">About</string>
+    <string name="settings_privacy_policy">Privacy policy</string>
+    <string name="settings_version">Version</string>
+
+    <!-- Details -->
+    <string name="details_save_short">Save .%1$s</string>
+    <string name="details_export_short">Export .pem</string>
+    <string name="tab_passwords">Passwords</string>
+    <string name="tab_certificate">Certificate</string>
+    <string name="tab_signing">Signing</string>
+    <string name="section_backup">Latest backup</string>
+    <string name="backup_record">%1$s, %2$s</string>
+
+    <!-- Back up / restore -->
+    <string name="import_heading">Back up a keystore you already use</string>
+    <string name="import_step_file">Choose the keystore</string>
+    <string name="import_file_types">.jks, .keystore or .p12</string>
+    <string name="import_step_passwords">Enter its passwords</string>
+    <string name="restore_heading">Get a keystore back</string>
+    <string name="restore_step_file">Choose the backup</string>
+    <string name="restore_file_types">A .ksbackup file made by this app</string>
+    <string name="restore_step_passphrase">Enter the backup passphrase</string>
+    <string name="file_change">Tap to choose a different file</string>
 </resources>

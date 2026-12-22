@@ -163,10 +163,7 @@ class ScreenshotTest {
         saveScreen("01-home-dark")
     }
 
-    @Test
-    @Config(qualifiers = "w400dp-h1900dp-xhdpi")
-    fun generateForm() {
-        // Saved profiles; the last one saved is used to pre-fill the form.
+    private fun saveProfiles() {
         CertificateProfileStore(File(RuntimeEnvironment.getApplication().filesDir, "certificate-profiles.properties"))
             .apply {
                 save("Personal", DistinguishedName(commonName = "Jane Doe", countryCode = "TR"))
@@ -180,26 +177,97 @@ class ScreenshotTest {
                     ),
                 )
             }
+    }
+
+    /** Opens the wizard once the saved profiles (loaded on a background thread) have filled it in. */
+    private fun showWizard(): KeystoreViewModel {
+        saveProfiles()
         val viewModel = show {
             open(Screen.Generate)
             updateForm { it.copy(storePassword = "Xk7-pQ2.mR9!vT4_wZ8@hN3e") }
         }
-        // Profiles load on a background thread.
         val deadline = System.currentTimeMillis() + 10_000
         while (viewModel.state.value.form.profileId == null && System.currentTimeMillis() < deadline) {
             Thread.sleep(50)
             ShadowLooper.idleMainLooper()
         }
         settle()
-        saveScreen("02-generate-form")
+        return viewModel
     }
 
     @Test
-    @Config(qualifiers = "w400dp-h2900dp-xhdpi")
+    @Config(qualifiers = "w400dp-h1000dp-xhdpi")
+    fun generateKeyStep() {
+        showWizard()
+        saveScreen("02-generate-key")
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h1100dp-xhdpi")
+    fun generateCertificateStep() {
+        val viewModel = showWizard()
+        viewModel.nextStep()
+        settle()
+        saveScreen("02-generate-certificate")
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h1000dp-xhdpi")
+    fun generatePasswordStep() {
+        val viewModel = showWizard()
+        viewModel.nextStep()
+        viewModel.nextStep()
+        settle()
+        saveScreen("02-generate-password")
+    }
+
+    @Test
+    fun profiles() {
+        saveProfiles()
+        val viewModel = show { openTab(Screen.Profiles) }
+        val deadline = System.currentTimeMillis() + 10_000
+        while (viewModel.state.value.profiles.isEmpty() && System.currentTimeMillis() < deadline) {
+            Thread.sleep(50)
+            ShadowLooper.idleMainLooper()
+        }
+        settle()
+        saveScreen("08-profiles")
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h900dp-xhdpi")
+    fun settings() {
+        show { openTab(Screen.Settings) }
+        saveScreen("09-settings")
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h1300dp-xhdpi")
     fun keystoreDetails() {
         show { open(Screen.Details(details())) }
         saveScreen("03-details")
     }
+
+    @Test
+    @Config(qualifiers = "w400dp-h1500dp-xhdpi")
+    fun keystoreDetailsCertificate() {
+        show {
+            open(Screen.Details(details()))
+            selectDetailsTab(DetailsTab.CERTIFICATE)
+        }
+        saveScreen("03-details-certificate")
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h2200dp-xhdpi")
+    fun keystoreDetailsSigning() {
+        show {
+            open(Screen.Details(details()))
+            selectDetailsTab(DetailsTab.SIGNING)
+        }
+        saveScreen("03-details-signing")
+    }
+
 
     @Test
     fun keystoreDetailsDark() {
@@ -241,30 +309,6 @@ class ScreenshotTest {
 
     // Google Play phone screenshots: 1080x1920 (9:16), within Play's 2:1 aspect-ratio limit.
 
-    private fun showFormWithProfile(): KeystoreViewModel {
-        CertificateProfileStore(File(RuntimeEnvironment.getApplication().filesDir, "certificate-profiles.properties"))
-            .save(
-                "Example Apps",
-                DistinguishedName(
-                    commonName = "Jane Doe",
-                    organization = "Example Apps",
-                    locality = "Istanbul",
-                    countryCode = "TR",
-                ),
-            )
-        val viewModel = show {
-            open(Screen.Generate)
-            updateForm { it.copy(storePassword = "Xk7-pQ2.mR9!vT4_wZ8@hN3e") }
-        }
-        val deadline = System.currentTimeMillis() + 10_000
-        while (viewModel.state.value.form.profileId == null && System.currentTimeMillis() < deadline) {
-            Thread.sleep(50)
-            ShadowLooper.idleMainLooper()
-        }
-        settle()
-        return viewModel
-    }
-
     @Test
     @Config(qualifiers = "w360dp-h640dp-xxhdpi")
     fun playHome() {
@@ -273,10 +317,12 @@ class ScreenshotTest {
     }
 
     @Test
-    @Config(qualifiers = "w360dp-h2400dp-xxhdpi")
+    @Config(qualifiers = "w360dp-h640dp-xxhdpi")
     fun playCertificateProfile() {
-        showFormWithProfile()
-        saveScrolledScreen("2_certificate_profile", anchorText = "Certificate")
+        val viewModel = showWizard()
+        viewModel.nextStep()
+        settle()
+        saveScreen("2_certificate_profile", directory = playDir)
     }
 
     @Test
@@ -289,7 +335,10 @@ class ScreenshotTest {
     @Test
     @Config(qualifiers = "w360dp-h2400dp-xxhdpi")
     fun playFingerprints() {
-        show { open(Screen.Details(details())) }
+        show {
+            open(Screen.Details(details()))
+            selectDetailsTab(DetailsTab.CERTIFICATE)
+        }
         saveScrolledScreen("4_fingerprints", anchorText = "Fingerprints")
     }
 

@@ -1,42 +1,44 @@
 package com.onurbaykal.keystoremanager.ui
 
-import androidx.compose.ui.res.stringResource
-import com.onurbaykal.keystoremanager.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.dp
-import androidx.compose.material3.Surface
-import androidx.compose.material3.OutlinedCard
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import com.onurbaykal.keystoremanager.ui.theme.LocalAccentText
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.onurbaykal.keystoremanager.R
 import com.onurbaykal.keystoremanager.core.VaultEntrySummary
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -50,42 +52,45 @@ fun HomeScreen(
     onOpenStored: (id: String) -> Unit,
     contentPadding: PaddingValues,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(contentPadding)
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    ScreenColumn(contentPadding, bottomSpace = FabClearance) {
         ErrorText(vault.error)
         if (vault.entries.isEmpty()) {
-            // First run: the three ways in, explained.
-            HomeCard(
+            WelcomeCard()
+            SectionHeading(stringResource(R.string.home_get_started))
+            ActionCard(
                 icon = Icons.Filled.Add,
                 title = stringResource(R.string.home_create_title),
                 description = stringResource(R.string.home_create_description),
                 onClick = { onOpen(Screen.Generate) },
             )
-            HomeCard(
-                icon = Icons.Filled.Backup,
+            ActionCard(
+                icon = Icons.Filled.CloudUpload,
                 title = stringResource(R.string.home_import_title),
                 description = stringResource(R.string.home_import_description),
                 onClick = { onOpen(Screen.Import) },
             )
-            HomeCard(
+            ActionCard(
                 icon = Icons.Filled.Restore,
                 title = stringResource(R.string.home_restore_title),
                 description = stringResource(R.string.home_restore_description),
                 onClick = { onOpen(Screen.Restore) },
             )
-            SectionHeading(stringResource(R.string.home_saved_heading), Modifier.padding(top = 8.dp))
-            Text(
-                stringResource(R.string.home_saved_empty),
-                style = MaterialTheme.typography.bodyMedium,
-            )
         } else {
-            // Returning users mostly open a saved keystore, so the list comes first.
+            SummaryCard(vault.entries)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                QuickAction(
+                    icon = Icons.Filled.CloudUpload,
+                    title = stringResource(R.string.home_import_short),
+                    onClick = { onOpen(Screen.Import) },
+                    modifier = Modifier.weight(1f),
+                )
+                QuickAction(
+                    icon = Icons.Filled.Restore,
+                    title = stringResource(R.string.home_restore_short),
+                    onClick = { onOpen(Screen.Restore) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
             SectionHeading(stringResource(R.string.home_saved_heading))
             vault.entries.forEach { entry ->
                 SavedKeystoreCard(
@@ -97,34 +102,98 @@ fun HomeScreen(
             Text(
                 stringResource(R.string.home_saved_footnote),
                 style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp),
             )
-            SectionHeading(stringResource(R.string.home_add_heading), Modifier.padding(top = 8.dp))
-            CompactAction(Icons.Filled.Add, stringResource(R.string.home_create_title)) { onOpen(Screen.Generate) }
-            CompactAction(Icons.Filled.Backup, stringResource(R.string.home_import_title)) { onOpen(Screen.Import) }
-            CompactAction(Icons.Filled.Restore, stringResource(R.string.home_restore_title)) { onOpen(Screen.Restore) }
         }
     }
 }
 
+/** First run: what the app is for and how it keeps keys safe. */
 @Composable
-private fun SectionHeading(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleMedium,
-        color = LocalAccentText.current,
-        modifier = modifier.semantics { heading() },
-    )
+private fun WelcomeCard() {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ),
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            IconBadge(
+                Icons.Filled.Key,
+                container = MaterialTheme.colorScheme.primary,
+                content = MaterialTheme.colorScheme.onPrimary,
+                size = 52.dp,
+            )
+            Text(
+                stringResource(R.string.home_welcome_title),
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(stringResource(R.string.home_saved_empty), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+/** How many keystores there are, and whether any still needs a backup. */
+@Composable
+private fun SummaryCard(entries: List<VaultEntrySummary>) {
+    val notBackedUp = entries.count { it.lastBackupAt == null }
+    val warning = notBackedUp > 0
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = if (warning) {
+                MaterialTheme.colorScheme.tertiaryContainer
+            } else {
+                MaterialTheme.colorScheme.primaryContainer
+            },
+            contentColor = if (warning) {
+                MaterialTheme.colorScheme.onTertiaryContainer
+            } else {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            },
+        ),
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            Modifier
+                .padding(20.dp)
+                .semantics(mergeDescendants = true) {},
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconBadge(
+                if (warning) Icons.Filled.Warning else Icons.Filled.Shield,
+                container = if (warning) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
+                content = if (warning) MaterialTheme.colorScheme.onTertiary else MaterialTheme.colorScheme.onPrimary,
+                size = 52.dp,
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    pluralStringResource(R.plurals.home_keystore_count, entries.size, entries.size),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                Text(
+                    if (warning) {
+                        pluralStringResource(R.plurals.home_need_backup, notBackedUp, notBackedUp)
+                    } else {
+                        stringResource(R.string.home_all_backed_up)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CompactAction(icon: ImageVector, title: String, onClick: () -> Unit) {
-    OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+private fun QuickAction(icon: ImageVector, title: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    OutlinedCard(onClick = onClick, modifier = modifier.height(96.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Text(title, style = MaterialTheme.typography.titleSmall)
         }
@@ -133,13 +202,21 @@ private fun CompactAction(icon: ImageVector, title: String, onClick: () -> Unit)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HomeCard(icon: ImageVector, title: String, description: String, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+private fun ActionCard(icon: ImageVector, title: String, description: String, onClick: () -> Unit) {
+    OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconBadge(icon, size = 40.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(description, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
@@ -161,15 +238,21 @@ private fun SavedKeystoreCard(entry: VaultEntrySummary, busy: Boolean, onOpen: (
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (busy) {
-                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                CircularProgressIndicator(modifier = Modifier.size(44.dp).padding(10.dp), strokeWidth = 2.dp)
             } else {
-                Icon(Icons.Filled.Key, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                IconBadge(Icons.Filled.Key)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(entry.fileName, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    entry.fileName,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Text(
                     listOfNotNull(entry.alias, commonName(entry.subject), entry.format.displayName).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
                     stringResource(R.string.valid_until, dateFormat.format(entry.notAfter)),
@@ -179,41 +262,32 @@ private fun SavedKeystoreCard(entry: VaultEntrySummary, busy: Boolean, onOpen: (
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(top = 4.dp),
                 ) {
                     val backedUp = entry.lastBackupAt
                     if (backedUp != null) {
-                        StatusChip(stringResource(R.string.chip_backed_up, dateFormat.format(backedUp)), warning = false)
+                        StatusChip(
+                            stringResource(R.string.chip_backed_up, dateFormat.format(backedUp)),
+                            warning = false,
+                            icon = Icons.Filled.CheckCircle,
+                        )
                     } else {
-                        StatusChip(stringResource(R.string.chip_not_backed_up), warning = true)
+                        StatusChip(stringResource(R.string.chip_not_backed_up), warning = true, icon = Icons.Filled.Warning)
                     }
                     if (!entry.hasPasswords) StatusChip(stringResource(R.string.chip_no_passwords), warning = false)
                 }
             }
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
 
-@Composable
-private fun StatusChip(text: String, warning: Boolean) {
-    Surface(
-        shape = MaterialTheme.shapes.small,
-        color = if (warning) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = if (warning) {
-            MaterialTheme.colorScheme.onErrorContainer
-        } else {
-            MaterialTheme.colorScheme.onSecondaryContainer
-        },
-    ) {
-        Text(
-            text,
-            style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-        )
-    }
-}
-
 /** The CN of an RFC 2253 name, if there is one. */
-private fun commonName(subject: String): String? = runCatching {
+internal fun commonName(subject: String): String? = runCatching {
     X500Principal(subject).getName(X500Principal.RFC1779)
         .split(Regex(",\\s*"))
         .firstOrNull { it.startsWith("CN=") }

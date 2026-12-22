@@ -23,14 +23,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,6 +38,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
+import javax.security.auth.x500.X500Principal
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,14 +55,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.CheckCircle
 import com.onurbaykal.keystoremanager.ui.theme.LocalAccentText
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Visibility
@@ -79,9 +79,9 @@ fun DetailsScreen(
     vault: VaultState,
     onKeepInApp: (KeystoreDetails) -> Unit,
     onKeystoreFileSaved: (KeystoreDetails) -> Unit,
-    onDeleteStored: (id: String) -> Unit,
+    tab: DetailsTab,
+    onTabSelected: (DetailsTab) -> Unit,
     contentPadding: PaddingValues,
-    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val keystore = details.keystore
@@ -114,33 +114,6 @@ fun DetailsScreen(
         backup.pending?.let { saveBackup.launch(it.fileName) }
     }
 
-    var confirmDelete by rememberSaveable { mutableStateOf(false) }
-    val storedId = details.storedId
-    if (confirmDelete && storedId != null) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            icon = { Icon(Icons.Filled.Delete, contentDescription = null) },
-            title = { Text(stringResource(R.string.delete_confirm_title, details.fileName)) },
-            text = {
-                Text(stringResource(R.string.delete_confirm_body))
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDelete = false
-                    onDeleteStored(storedId)
-                }) {
-                    Text(
-                        stringResource(R.string.delete_named, details.fileName),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.action_cancel)) }
-            },
-        )
-    }
-
     if (showBackupDialog) {
         BackupDialog(
             passwordsKnown = details.storePassword != null && details.keyPassword != null,
@@ -152,22 +125,8 @@ fun DetailsScreen(
         )
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(contentPadding)
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-            Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(Icons.Filled.Info, contentDescription = null)
-                Text(details.notice, style = MaterialTheme.typography.bodyMedium)
-            }
-        }
-
-        SafetyStatus(details, dateFormat)
+    ScreenColumn(contentPadding) {
+        DetailsHeader(details, dateFormat)
 
         // Backing up is what protects the key, so it's the one primary action.
         BusyButton(
@@ -178,16 +137,35 @@ fun DetailsScreen(
             icon = Icons.Filled.Backup,
         )
         ErrorText(backup.error?.let { stringResource(R.string.details_backup_failed, it) })
-        FilledTonalButton(onClick = { saveKeystore.launch(details.fileName) }, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Filled.Save, contentDescription = null)
-            Spacer(Modifier.size(8.dp))
-            Text(stringResource(R.string.details_save_file, details.fileName))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FilledTonalButton(
+                onClick = { saveKeystore.launch(details.fileName) },
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp),
+            ) {
+                Icon(Icons.Filled.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.size(8.dp))
+                Text(stringResource(R.string.details_save_short, keystore.format.extension))
+            }
+            FilledTonalButton(
+                onClick = { savePem.launch(KeystoreBackup.certificateFileName(details.fileName)) },
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp),
+            ) {
+                Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.size(8.dp))
+                Text(stringResource(R.string.details_export_short))
+            }
         }
         if (details.storedId == null) {
             OutlinedButton(
                 onClick = { onKeepInApp(details) },
                 enabled = !vault.saving,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
             ) {
                 if (vault.saving) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -199,131 +177,64 @@ fun DetailsScreen(
             }
             ErrorText(vault.error?.let { stringResource(R.string.details_keep_failed, it) })
         }
-        TextButton(
-            onClick = { savePem.launch(KeystoreBackup.certificateFileName(details.fileName)) },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Icon(Icons.Filled.Description, contentDescription = null)
-            Spacer(Modifier.size(8.dp))
-            Text(stringResource(R.string.details_export_certificate))
-        }
 
-        Section(stringResource(R.string.section_keystore)) {
-            InfoRow(stringResource(R.string.label_format), keystore.format.displayName)
-            InfoRow(stringResource(R.string.label_alias), keystore.alias)
-            val storePasswordLabel = stringResource(R.string.label_store_password)
-            val keyPasswordLabel = stringResource(R.string.label_key_password)
-            val notKnown = stringResource(R.string.value_not_known)
-            details.storePassword?.let { SecretRow(storePasswordLabel, it) } ?: InfoRow(storePasswordLabel, notKnown)
-            details.keyPassword?.let { SecretRow(keyPasswordLabel, it) } ?: InfoRow(keyPasswordLabel, notKnown)
-            details.backup?.let { record ->
-                SecretRow(
-                    stringResource(
-                        R.string.label_backup_passphrase_of,
-                        record.fileName,
-                        dateFormat.format(record.createdAt),
-                    ),
-                    record.passphrase,
+        PrimaryTabRow(selectedTabIndex = tab.ordinal, containerColor = MaterialTheme.colorScheme.surface) {
+            DetailsTab.entries.forEach { entry ->
+                val label = when (entry) {
+                    DetailsTab.PASSWORDS -> R.string.tab_passwords
+                    DetailsTab.CERTIFICATE -> R.string.tab_certificate
+                    DetailsTab.SIGNING -> R.string.tab_signing
+                }
+                Tab(
+                    selected = tab == entry,
+                    onClick = { onTabSelected(entry) },
+                    text = { Text(stringResource(label)) },
+                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
 
-        Section(stringResource(R.string.section_certificate)) {
-            InfoRow(stringResource(R.string.label_owner), info.subject)
-            InfoRow(stringResource(R.string.label_serial), info.serialNumberHex)
-            InfoRow(stringResource(R.string.label_valid_from), dateFormat.format(info.notBefore))
-            InfoRow(stringResource(R.string.label_valid_until), dateFormat.format(info.notAfter))
-            InfoRow(stringResource(R.string.label_key), "${info.publicKeyAlgorithm} · ${info.signatureAlgorithm}")
-        }
-
-        Section(stringResource(R.string.section_fingerprints)) {
-            Text(
-                stringResource(R.string.fingerprints_intro),
-                style = MaterialTheme.typography.bodySmall,
-            )
-            InfoRow("SHA-1", info.sha1, monospace = true, displayValue = groupFingerprint(info.sha1))
-            InfoRow("SHA-256", info.sha256, monospace = true, displayValue = groupFingerprint(info.sha256))
-            InfoRow("MD5", info.md5, monospace = true, displayValue = groupFingerprint(info.md5))
-        }
-
-        Section("keystore.properties") {
-            Text(stringResource(R.string.properties_intro), style = MaterialTheme.typography.bodySmall)
-            CodeBlock(
-                label = "keystore.properties",
-                code = SigningSnippets.keystoreProperties(
-                    fileName = details.fileName,
-                    alias = keystore.alias,
-                    storePassword = details.storePassword ?: stringResource(R.string.placeholder_store_password),
-                    keyPassword = details.keyPassword ?: stringResource(R.string.placeholder_key_password),
-                ),
-                sensitive = details.storePassword != null,
-                maskedCode = if (details.storePassword != null) {
-                    SigningSnippets.keystoreProperties(details.fileName, keystore.alias, MASK, MASK)
-                } else {
-                    null
-                },
-            )
-        }
-
-        Section("app/build.gradle.kts") {
-            CodeBlock(
-                stringResource(R.string.label_gradle_config),
-                SigningSnippets.gradleKts(keystore.format),
-                sensitive = false,
-            )
-            Text(
-                stringResource(R.string.gradle_then_run),
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-
-        Section(stringResource(R.string.section_manual_signing)) {
-            CodeBlock(
-                stringResource(R.string.label_jarsigner),
-                SigningSnippets.jarsignerCommand(details.fileName, keystore.alias),
-                sensitive = false,
-            )
-        }
-
-        Section(stringResource(R.string.section_ci_secret)) {
-            Text(
-                stringResource(R.string.ci_secret_intro, details.fileName),
-                style = MaterialTheme.typography.bodySmall,
-            )
-            val base64 = remember(keystore) { SigningSnippets.base64(keystore.bytes) }
-            val base64Label = stringResource(R.string.label_base64)
-            OutlinedButton(
-                onClick = { copyToClipboard(context, base64Label, base64, sensitive = true) },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Icon(Icons.Filled.ContentCopy, contentDescription = null)
-                Spacer(Modifier.size(8.dp))
-                Text(stringResource(R.string.copy_base64, base64.length))
-            }
-        }
-
-        if (storedId != null) {
-            OutlinedButton(
-                onClick = { confirmDelete = true },
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Icon(Icons.Filled.Delete, contentDescription = null)
-                Spacer(Modifier.size(8.dp))
-                Text(stringResource(R.string.details_delete))
-            }
+        when (tab) {
+            DetailsTab.PASSWORDS -> PasswordsTab(details, dateFormat)
+            DetailsTab.CERTIFICATE -> CertificateTab(details, dateFormat)
+            DetailsTab.SIGNING -> SigningTab(details)
         }
     }
 }
 
-/** Whether this keystore exists anywhere outside the app: the thing that protects against losing it. */
+/** The keystore at a glance, and whether a copy of it exists anywhere outside the app. */
 @Composable
-private fun SafetyStatus(details: KeystoreDetails, dateFormat: DateTimeFormatter) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+private fun DetailsHeader(details: KeystoreDetails, dateFormat: DateTimeFormatter) {
+    val keystore = details.keystore
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ),
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconBadge(
+                    Icons.Filled.Key,
+                    container = MaterialTheme.colorScheme.primary,
+                    content = MaterialTheme.colorScheme.onPrimary,
+                    size = 52.dp,
+                )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(details.fileName, style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        listOf(keystore.alias, keystore.format.displayName, keystore.info.publicKeyAlgorithm).joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        stringResource(R.string.valid_until, dateFormat.format(keystore.info.notAfter)),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.15f))
             val backup = details.backup
             StatusLine(
                 done = backup != null,
@@ -342,9 +253,105 @@ private fun SafetyStatus(details: KeystoreDetails, dateFormat: DateTimeFormatter
                     stringResource(R.string.status_file_not_saved)
                 },
             )
+            Text(details.notice, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
+
+@Composable
+private fun PasswordsTab(details: KeystoreDetails, dateFormat: DateTimeFormatter) {
+    val keystore = details.keystore
+    SectionCard(stringResource(R.string.section_keystore)) {
+        InfoRow(stringResource(R.string.label_alias), keystore.alias)
+        val storePasswordLabel = stringResource(R.string.label_store_password)
+        val keyPasswordLabel = stringResource(R.string.label_key_password)
+        val notKnown = stringResource(R.string.value_not_known)
+        details.storePassword?.let { SecretRow(storePasswordLabel, it) } ?: InfoRow(storePasswordLabel, notKnown, copyable = false)
+        details.keyPassword?.let { SecretRow(keyPasswordLabel, it) } ?: InfoRow(keyPasswordLabel, notKnown, copyable = false)
+    }
+    details.backup?.let { record ->
+        SectionCard(
+            stringResource(R.string.section_backup),
+            subtitle = stringResource(R.string.backup_record, record.fileName, dateFormat.format(record.createdAt)),
+        ) {
+            SecretRow(stringResource(R.string.label_backup_passphrase), record.passphrase)
+        }
+    }
+}
+
+@Composable
+private fun CertificateTab(details: KeystoreDetails, dateFormat: DateTimeFormatter) {
+    val info = details.keystore.info
+    SectionCard(stringResource(R.string.section_certificate)) {
+        InfoRow(stringResource(R.string.label_owner), ownerText(info.subject), copyValue = info.subject)
+        InfoRow(stringResource(R.string.label_valid_from), dateFormat.format(info.notBefore), copyable = false)
+        InfoRow(stringResource(R.string.label_valid_until), dateFormat.format(info.notAfter), copyable = false)
+        InfoRow(stringResource(R.string.label_key), "${info.publicKeyAlgorithm} · ${info.signatureAlgorithm}", copyable = false)
+        InfoRow(stringResource(R.string.label_serial), info.serialNumberHex, monospace = true)
+    }
+    SectionCard(stringResource(R.string.section_fingerprints), subtitle = stringResource(R.string.fingerprints_intro)) {
+        InfoRow("SHA-256", groupFingerprint(info.sha256), monospace = true, copyValue = info.sha256)
+        InfoRow("SHA-1", groupFingerprint(info.sha1), monospace = true, copyValue = info.sha1)
+        InfoRow("MD5", groupFingerprint(info.md5), monospace = true, copyValue = info.md5)
+    }
+}
+
+@Composable
+private fun SigningTab(details: KeystoreDetails) {
+    val context = LocalContext.current
+    val keystore = details.keystore
+    SectionCard("keystore.properties", subtitle = stringResource(R.string.properties_intro)) {
+        CodeBlock(
+            label = "keystore.properties",
+            code = SigningSnippets.keystoreProperties(
+                fileName = details.fileName,
+                alias = keystore.alias,
+                storePassword = details.storePassword ?: stringResource(R.string.placeholder_store_password),
+                keyPassword = details.keyPassword ?: stringResource(R.string.placeholder_key_password),
+            ),
+            sensitive = details.storePassword != null,
+            maskedCode = if (details.storePassword != null) {
+                SigningSnippets.keystoreProperties(details.fileName, keystore.alias, MASK, MASK)
+            } else {
+                null
+            },
+        )
+    }
+    SectionCard("app/build.gradle.kts", subtitle = stringResource(R.string.gradle_then_run)) {
+        CodeBlock(stringResource(R.string.label_gradle_config), SigningSnippets.gradleKts(keystore.format), sensitive = false)
+    }
+    SectionCard(stringResource(R.string.section_manual_signing)) {
+        CodeBlock(
+            stringResource(R.string.label_jarsigner),
+            SigningSnippets.jarsignerCommand(details.fileName, keystore.alias),
+            sensitive = false,
+        )
+    }
+    SectionCard(stringResource(R.string.section_ci_secret), subtitle = stringResource(R.string.ci_secret_intro, details.fileName)) {
+        val base64 = remember(keystore) { SigningSnippets.base64(keystore.bytes) }
+        val base64Label = stringResource(R.string.label_base64)
+        OutlinedButton(
+            onClick = { copyToClipboard(context, base64Label, base64, sensitive = true) },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(Icons.Filled.ContentCopy, contentDescription = null)
+            Spacer(Modifier.size(8.dp))
+            Text(stringResource(R.string.copy_base64, base64.length))
+        }
+    }
+}
+
+/** The certificate owner as readable lines ("Jane Doe", "Example Apps", "Istanbul, TR") instead of raw X.500. */
+private fun ownerText(subject: String): String = runCatching {
+    val parts = X500Principal(subject).getName(X500Principal.RFC1779)
+        .split(Regex(",\\s*(?=[A-Z]+=)"))
+        .associate { part -> part.substringBefore("=").trim() to part.substringAfter("=").trim('"', ' ') }
+    listOfNotNull(
+        parts["CN"],
+        listOfNotNull(parts["O"], parts["OU"]).joinToString(" · ").ifBlank { null },
+        listOfNotNull(parts["L"], parts["ST"], parts["C"]).joinToString(", ").ifBlank { null },
+    ).joinToString("\n").ifBlank { subject }
+}.getOrDefault(subject)
 
 @Composable
 internal fun StatusLine(done: Boolean, text: String) {
@@ -407,13 +414,7 @@ internal fun BackupDialog(
                     imeAction = ImeAction.Done,
                 )
                 if (passwordsKnown) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = includePasswords, onCheckedChange = { includePasswords = it })
-                        Text(
-                            stringResource(R.string.backup_include_passwords),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
+                    SwitchRow(stringResource(R.string.backup_include_passwords), includePasswords) { includePasswords = it }
                 }
                 Text(
                     stringResource(R.string.backup_openssl, KeystoreBackup.OPENSSL_DECRYPT_COMMAND),
@@ -433,44 +434,31 @@ internal fun BackupDialog(
 }
 
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                color = LocalAccentText.current,
-                modifier = Modifier.semantics { heading() },
-            )
-            content()
-        }
-    }
-}
-
-@Composable
 private fun InfoRow(
     label: String,
     value: String,
     monospace: Boolean = false,
-    sensitive: Boolean = false,
-    /** Shown instead of [value]; the copy button still copies [value]. */
-    displayValue: String = value,
+    /** What the copy button copies, when it differs from the shown [value]. */
+    copyValue: String = value,
+    copyable: Boolean = true,
 ) {
     val context = LocalContext.current
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 48.dp)) {
         // Read label and value as one item with a screen reader.
         Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
-            Text(label, style = MaterialTheme.typography.labelMedium)
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             SelectionContainer {
                 Text(
-                    displayValue,
-                    style = MaterialTheme.typography.bodyMedium,
+                    value,
+                    style = MaterialTheme.typography.bodyLarge,
                     fontFamily = if (monospace) FontFamily.Monospace else null,
                 )
             }
         }
-        IconButton(onClick = { copyToClipboard(context, label, value, sensitive) }) {
-            Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.copy_named, label))
+        if (copyable) {
+            IconButton(onClick = { copyToClipboard(context, label, copyValue, sensitive = false) }) {
+                Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.copy_named, label))
+            }
         }
     }
 }
@@ -487,13 +475,13 @@ private fun SecretRow(label: String, value: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         // Read label and value as one item with a screen reader.
         Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
-            Text(label, style = MaterialTheme.typography.labelMedium)
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (revealed) {
-                SelectionContainer { Text(value, style = MaterialTheme.typography.bodyMedium) }
+                SelectionContainer { Text(value, style = MaterialTheme.typography.bodyLarge) }
             } else {
                 Text(
                     MASK,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.semantics { contentDescription = hiddenDescription },
                 )
             }
@@ -523,7 +511,10 @@ private const val MASK = "••••••••••••"
 private fun CodeBlock(label: String, code: String, sensitive: Boolean, maskedCode: String? = null) {
     val context = LocalContext.current
     var revealed by rememberSaveable(label) { mutableStateOf(false) }
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
+        shape = MaterialTheme.shapes.small,
+    ) {
         Row {
             Text(
                 if (maskedCode != null && !revealed) maskedCode else code,

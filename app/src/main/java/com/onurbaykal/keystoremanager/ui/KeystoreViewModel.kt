@@ -131,15 +131,28 @@ data class BackupState(
 
 sealed interface Screen {
     data object Home : Screen
+    data object Profiles : Screen
+    data object Settings : Screen
     data object Generate : Screen
     data object Import : Screen
     data object Restore : Screen
     data class Details(val details: KeystoreDetails) : Screen
 }
 
+/** Screens reached from the bottom navigation bar. */
+val Screen.isTopLevel: Boolean get() = this == Screen.Home || this == Screen.Profiles || this == Screen.Settings
+
+/** The steps of the new-keystore wizard, and the form fields each one holds. */
+enum class GenerateStep(val fields: Set<ValidationError.Field>) {
+    KEY(setOf(ValidationError.Field.ALIAS, ValidationError.Field.VALIDITY)),
+    CERTIFICATE(setOf(ValidationError.Field.DISTINGUISHED_NAME, ValidationError.Field.COUNTRY_CODE)),
+    PASSWORD(setOf(ValidationError.Field.STORE_PASSWORD, ValidationError.Field.KEY_PASSWORD)),
+}
+
 data class UiState(
     val screen: Screen = Screen.Home,
     val form: FormState = FormState(),
+    val generateStep: GenerateStep = GenerateStep.KEY,
     val errors: Map<ValidationError.Field, String> = emptyMap(),
     val generating: Boolean = false,
     val generationError: String? = null,
@@ -198,13 +211,69 @@ class KeystoreViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun open(screen: Screen) {
+        _state.update { it.copy(screen = screen, generateStep = GenerateStep.KEY, errors = emptyMap()) }
+    }
+
+    /** Switches bottom-navigation tab, forgetting any open keystore and typed passwords like [goHome]. */
+    fun openTab(screen: Screen) {
+        require(screen.isTopLevel)
+        goHome()
         _state.update { it.copy(screen = screen) }
+    }
+
+    /** System back: steps back through the wizard, otherwise returns to the home tab. */
+    fun back() {
+        val state = _state.value
+        val step = state.generateStep
+        if (state.screen == Screen.Generate && step.ordinal > 0) {
+            _state.update { it.copy(generateStep = GenerateStep.entries[step.ordinal - 1], errors = emptyMap()) }
+        } else {
+            goHome()
+        }
+    }
+
+    /** Jumps back to an earlier wizard step; later steps are reached with [nextStep]. */
+    fun goToStep(step: GenerateStep) {
+        _state.update { if (step < it.generateStep) it.copy(generateStep = step, errors = emptyMap()) else it }
+    }
+
+    /** Moves to the next wizard step if the current step's fields are valid. */
+    fun nextStep() {
+        val state = _state.value
+        val step = state.generateStep
+        val errors = fieldErrors(state.form).filterKeys { it in step.fields }
+        _state.update {
+            if (errors.isEmpty() && step.ordinal < GenerateStep.entries.lastIndex) {
+                it.copy(generateStep = GenerateStep.entries[step.ordinal + 1], errors = emptyMap())
+            } else {
+                it.copy(errors = errors)
+            }
+        }
+    }
+
+    /** Starts a new keystore with the certificate fields of profile [id] filled in. */
+    fun newKeystoreWithProfile(id: String) {
+        open(Screen.Generate)
+        applyProfile(id)
+    }
+
+    private fun fieldErrors(form: FormState): Map<ValidationError.Field, String> {
+        val request = form.toRequest()
+        return try {
+            KeystoreValidator.validate(request).associate { it.field to message(it, request) }
+        } finally {
+            request.wipe()
+        }
     }
 
     /** Returns to the home screen and forgets every password and loaded file. */
     fun goHome() {
         _state.update {
-            UiState(form = it.form.copy(storePassword = "", keyPassword = ""), vault = it.vault.copy(error = null))
+            UiState(
+                form = it.form.copy(storePassword = "", keyPassword = ""),
+                vault = it.vault.copy(error = null),
+                profiles = it.profiles,
+            )
         }
     }
 
@@ -229,8 +298,10 @@ class KeystoreViewModel(application: Application) : AndroidViewModel(application
     }
 
     /** Saves the form's certificate fields as a profile named [name] (replacing one with the same name). */
-    fun saveProfile(name: String) {
-        val dn = _state.value.form.distinguishedName
+    fun saveProfile(name: String) = saveProfile(name, _state.value.form.distinguishedName)
+
+    /** Saves [dn] as a profile named [name], e.g. from the Profiles tab. */
+    fun saveProfile(name: String, dn: DistinguishedName) {
         viewModelScope.launch {
             val outcome = runCatching {
                 withContext(Dispatchers.IO) { profileStore.save(name, dn) to profileStore.list() }
@@ -284,7 +355,9 @@ class KeystoreViewModel(application: Application) : AndroidViewModel(application
         val errors = KeystoreValidator.validate(request)
         if (errors.isNotEmpty()) {
             request.wipe()
-            _state.update { state -> state.copy(errors = errors.associate { it.field to message(it, request) }) }
+            val messages = errors.associate { it.field to message(it, request) }
+            val step = GenerateStep.entries.firstOrNull { step -> messages.keys.any { it in step.fields } }
+            _state.update { state -> state.copy(errors = messages, generateStep = step ?: state.generateStep) }
             return
         }
 

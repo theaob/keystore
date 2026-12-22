@@ -87,11 +87,13 @@ class EdgeToEdgeTest {
         val root = compose.activity.window.decorView
         val title = bounds("Keystore Manager")
         assertTrue("App bar title is under the status bar: $title", title.top >= bars.top)
-        val lastCard = bounds("Restore from a backup")
-        assertTrue(
-            "Content is under the navigation bar: $lastCard vs ${root.height - bars.bottom}",
-            lastCard.bottom <= root.height - bars.bottom,
-        )
+        for (text in listOf("Restore from a backup", "Settings")) {
+            val node = bounds(text)
+            assertTrue(
+                "\"$text\" is under the navigation bar: $node vs ${root.height - bars.bottom}",
+                node.bottom <= root.height - bars.bottom,
+            )
+        }
     }
 
     @Test
@@ -100,12 +102,15 @@ class EdgeToEdgeTest {
         val bars = show(statusBar = 24, navigationBar = 24, cutoutLeft = 40) { open(Screen.Generate) }
         save("07-edge-to-edge-landscape", bars)
 
-        for (text in listOf("New keystore", "Keystore", "Format")) {
+        for (text in listOf("New keystore", "Choose the key", "Format", "Next")) {
             val node = bounds(text)
             assertTrue("\"$text\" is under the cutout: $node", node.left >= bars.left)
         }
         val title = bounds("New keystore")
         assertTrue("App bar title is under the status bar: $title", title.top >= bars.top)
+        val next = bounds("Next")
+        val root = compose.activity.window.decorView
+        assertTrue("Wizard button is under the navigation bar: $next", next.bottom <= root.height - bars.bottom)
     }
 
     /** Reads the layout tree directly; the test framework's idle sync is unreliable under Robolectric. */

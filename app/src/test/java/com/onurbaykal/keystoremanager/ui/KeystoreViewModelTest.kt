@@ -4,6 +4,8 @@ import com.onurbaykal.keystoremanager.core.KeystoreVault
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import com.onurbaykal.keystoremanager.core.ValidationError
 import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,5 +50,58 @@ class KeystoreViewModelTest {
         val entries = viewModel.state.value.vault.entries
         assertEquals(listOf("upload.jks"), entries.map { it.fileName })
         assertEquals(details.storedId, entries.single().id)
+    }
+
+    @Test
+    fun `the wizard only moves on when the step is valid`() {
+        val viewModel = KeystoreViewModel(RuntimeEnvironment.getApplication())
+        viewModel.useVault(KeystoreVault(dir, SoftwareKeyWrapper()))
+        viewModel.open(Screen.Generate)
+
+        viewModel.updateForm { it.copy(alias = "") }
+        viewModel.nextStep()
+        assertEquals(GenerateStep.KEY, viewModel.state.value.generateStep)
+        assertTrue(ValidationError.Field.ALIAS in viewModel.state.value.errors)
+
+        viewModel.updateForm { it.copy(alias = "upload") }
+        viewModel.nextStep()
+        assertEquals(GenerateStep.CERTIFICATE, viewModel.state.value.generateStep)
+
+        // No certificate fields yet.
+        viewModel.nextStep()
+        assertEquals(GenerateStep.CERTIFICATE, viewModel.state.value.generateStep)
+        assertTrue(ValidationError.Field.DISTINGUISHED_NAME in viewModel.state.value.errors)
+
+        viewModel.updateForm { it.copy(commonName = "Jane Doe") }
+        viewModel.nextStep()
+        assertEquals(GenerateStep.PASSWORD, viewModel.state.value.generateStep)
+
+        viewModel.back()
+        assertEquals(GenerateStep.CERTIFICATE, viewModel.state.value.generateStep)
+        viewModel.goToStep(GenerateStep.PASSWORD)
+        assertEquals("can't skip ahead", GenerateStep.CERTIFICATE, viewModel.state.value.generateStep)
+    }
+
+    @Test
+    fun `generating with errors jumps to the step that has them`() {
+        val viewModel = KeystoreViewModel(RuntimeEnvironment.getApplication())
+        viewModel.useVault(KeystoreVault(dir, SoftwareKeyWrapper()))
+        viewModel.open(Screen.Generate)
+        viewModel.updateForm { it.copy(storePassword = "store-secret", commonName = "", alias = "upload") }
+        viewModel.generate()
+        assertEquals(GenerateStep.CERTIFICATE, viewModel.state.value.generateStep)
+        assertTrue(viewModel.state.value.screen is Screen.Generate)
+    }
+
+    @Test
+    fun `switching tabs keeps profiles but forgets typed passwords`() {
+        val viewModel = KeystoreViewModel(RuntimeEnvironment.getApplication())
+        viewModel.open(Screen.Generate)
+        viewModel.updateForm { it.copy(storePassword = "store-secret") }
+        viewModel.openTab(Screen.Settings)
+        assertEquals(Screen.Settings, viewModel.state.value.screen)
+        assertEquals("", viewModel.state.value.form.storePassword)
+        viewModel.back()
+        assertEquals(Screen.Home, viewModel.state.value.screen)
     }
 }

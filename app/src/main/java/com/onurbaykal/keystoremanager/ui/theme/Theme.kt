@@ -2,7 +2,10 @@ package com.onurbaykal.keystoremanager.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -76,6 +79,15 @@ internal val DarkColors = darkColorScheme(
  */
 internal val LightAccentText = Color(0xFF1B5E20)
 
+/** Softer, rounder corners than Material's defaults for cards, sheets and dialogs. */
+internal val AppShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(32.dp),
+)
+
 val LocalAccentText = staticCompositionLocalOf { LightAccentText }
 
 @Composable
@@ -94,6 +106,6 @@ fun KeystoreTheme(
     }
     val accentText = if (colors === LightColors) LightAccentText else colors.primary
     CompositionLocalProvider(LocalAccentText provides accentText) {
-        MaterialTheme(colorScheme = colors, content = content)
+        MaterialTheme(colorScheme = colors, shapes = AppShapes, content = content)
     }
 }

@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -42,10 +44,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.onurbaykal.keystoremanager.R
@@ -132,7 +136,7 @@ fun KeystoreApp(viewModel: KeystoreViewModel = viewModel()) {
                 },
                 navigationIcon = {
                     if (!screen.isTopLevel) {
-                        IconButton(onClick = viewModel::goHome) {
+                        IconButton(onClick = viewModel::back) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                         }
                     }
@@ -150,7 +154,14 @@ fun KeystoreApp(viewModel: KeystoreViewModel = viewModel()) {
             when {
                 screen.isTopLevel -> Column {
                     // Ads only on the home tab, never next to keys or passwords.
-                    if (screen == Screen.Home) BannerAd()
+                    // Spaced out from the buttons around it so it isn't tapped by accident.
+                    if (screen == Screen.Home) {
+                        BannerAd(
+                            Modifier
+                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                                .padding(vertical = 8.dp),
+                        )
+                    }
                     NavigationBar(
                         windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
                     ) {
@@ -175,18 +186,18 @@ fun KeystoreApp(viewModel: KeystoreViewModel = viewModel()) {
             }
         },
         floatingActionButton = {
-            when (screen) {
-                Screen.Home -> ExtendedFloatingActionButton(
+            when {
+                // The empty home screen already has a "Create a new keystore" card.
+                screen == Screen.Home && state.vault.entries.isNotEmpty() -> ExtendedFloatingActionButton(
                     onClick = { viewModel.open(Screen.Generate) },
                     icon = { Icon(Icons.Filled.Add, contentDescription = null) },
                     text = { Text(stringResource(R.string.fab_new_keystore)) },
                 )
-                Screen.Profiles -> ExtendedFloatingActionButton(
+                screen == Screen.Profiles -> ExtendedFloatingActionButton(
                     onClick = { editingProfile = true },
                     icon = { Icon(Icons.Filled.Add, contentDescription = null) },
                     text = { Text(stringResource(R.string.fab_new_profile)) },
                 )
-                else -> Unit
             }
         },
     ) { padding ->

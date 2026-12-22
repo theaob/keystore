@@ -1,5 +1,6 @@
 package com.onurbaykal.keystoremanager.ui
 
+import com.onurbaykal.keystoremanager.core.DistinguishedName
 import com.onurbaykal.keystoremanager.core.KeystoreVault
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -94,7 +95,7 @@ class KeystoreViewModelTest {
     }
 
     @Test
-    fun `switching tabs keeps profiles but forgets typed passwords`() {
+    fun `switching tabs forgets typed passwords`() {
         val viewModel = KeystoreViewModel(RuntimeEnvironment.getApplication())
         viewModel.open(Screen.Generate)
         viewModel.updateForm { it.copy(storePassword = "store-secret") }
@@ -103,5 +104,19 @@ class KeystoreViewModelTest {
         assertEquals("", viewModel.state.value.form.storePassword)
         viewModel.back()
         assertEquals(Screen.Home, viewModel.state.value.screen)
+    }
+
+    @Test
+    fun `editing the profile the form uses updates the form`() {
+        val viewModel = KeystoreViewModel(RuntimeEnvironment.getApplication())
+        viewModel.saveProfile("Work", DistinguishedName(commonName = "Jane Doe"))
+        waitUntil("the profile is saved") { viewModel.state.value.profiles.isNotEmpty() }
+        viewModel.newKeystoreWithProfile(viewModel.state.value.profiles.single().id)
+        viewModel.openTab(Screen.Profiles)
+        assertEquals("tabs keep the profiles", 1, viewModel.state.value.profiles.size)
+
+        viewModel.saveProfile("Work", DistinguishedName(commonName = "John Roe"))
+        waitUntil("the form follows the edit") { viewModel.state.value.form.commonName == "John Roe" }
+        assertEquals(viewModel.state.value.profiles.single().id, viewModel.state.value.form.profileId)
     }
 }

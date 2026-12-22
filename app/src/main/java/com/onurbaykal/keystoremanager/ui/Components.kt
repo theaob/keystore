@@ -1,5 +1,6 @@
 package com.onurbaykal.keystoremanager.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -23,6 +26,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,6 +38,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.onurbaykal.keystoremanager.core.DistinguishedName
 import com.onurbaykal.keystoremanager.ui.theme.LocalAccentText
 
 /** Readable line length on tablets and landscape: content never stretches wider than this. */
@@ -66,6 +73,27 @@ internal fun ScreenColumn(
         )
     }
 }
+
+/** Scrolls this into view when [error] appears, so a failed Next never looks like nothing happened. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun Modifier.showOnError(error: String?): Modifier {
+    val requester = remember { BringIntoViewRequester() }
+    LaunchedEffect(error) {
+        if (error != null) {
+            withFrameNanos {} // Wait for layout when the step itself has only just appeared.
+            requester.bringIntoView()
+        }
+    }
+    return bringIntoViewRequester(requester)
+}
+
+/** The filled-in fields as readable lines: name, organization, place. */
+internal fun DistinguishedName.displayLines(): List<String> = listOf(
+    commonName,
+    listOf(organization, organizationalUnit).filter { it.isNotBlank() }.joinToString(" · "),
+    listOf(locality, state, countryCode).filter { it.isNotBlank() }.joinToString(", "),
+).filter { it.isNotBlank() }
 
 @Composable
 internal fun SectionHeading(text: String, modifier: Modifier = Modifier) {

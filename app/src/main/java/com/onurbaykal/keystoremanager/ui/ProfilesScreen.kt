@@ -122,7 +122,6 @@ fun ProfilesScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ProfileCard(profile: CertificateProfile, onUse: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
-    val dn = profile.distinguishedName
     Card(
         onClick = onEdit,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -134,11 +133,7 @@ private fun ProfileCard(profile: CertificateProfile, onUse: () -> Unit, onEdit: 
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(profile.name, style = MaterialTheme.typography.titleMedium)
                     // Plain words instead of the raw X.500 string.
-                    listOfNotNull(
-                        dn.commonName.ifBlank { null },
-                        listOf(dn.organization, dn.organizationalUnit).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { null },
-                        listOf(dn.locality, dn.state, dn.countryCode).filter { it.isNotBlank() }.joinToString(", ").ifBlank { null },
-                    ).forEach { line ->
+                    profile.distinguishedName.displayLines().forEach { line ->
                         Text(
                             line,
                             style = MaterialTheme.typography.bodyMedium,

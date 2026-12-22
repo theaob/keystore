@@ -235,6 +235,8 @@ class KeystoreViewModel(application: Application) : AndroidViewModel(application
     fun back() {
         val state = _state.value
         val step = state.generateStep
+        // The finished keystore is about to open; leaving now would only pull the user back.
+        if (state.generating) return
         if (state.screen == Screen.Generate && step.ordinal > 0) {
             _state.update { it.copy(generateStep = GenerateStep.entries[step.ordinal - 1], errors = emptyMap()) }
         } else {
@@ -244,7 +246,7 @@ class KeystoreViewModel(application: Application) : AndroidViewModel(application
 
     /** Jumps back to an earlier wizard step; later steps are reached with [nextStep]. */
     fun goToStep(step: GenerateStep) {
-        _state.update { if (step < it.generateStep) it.copy(generateStep = step, errors = emptyMap()) else it }
+        _state.update { if (step < it.generateStep && !it.generating) it.copy(generateStep = step, errors = emptyMap()) else it }
     }
 
     /** Moves to the next wizard step if the current step's fields are valid. */
@@ -318,7 +320,8 @@ class KeystoreViewModel(application: Application) : AndroidViewModel(application
             }
             outcome.onSuccess { (profile, profiles) ->
                 _state.update { state ->
-                    val form = if (state.form.distinguishedName == dn) {
+                    // Also when the form was filled from this profile: editing it must update the form too.
+                    val form = if (state.form.distinguishedName == dn || state.form.profileId == profile.id) {
                         // Adopt the normalised (trimmed, upper-case country) values the profile stores.
                         state.form.withDistinguishedName(profile.distinguishedName).copy(profileId = profile.id)
                     } else {

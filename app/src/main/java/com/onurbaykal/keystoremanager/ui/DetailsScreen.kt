@@ -23,14 +23,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,7 +38,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.PrimaryTabRow
@@ -58,14 +55,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.CheckCircle
 import com.onurbaykal.keystoremanager.ui.theme.LocalAccentText
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Visibility
@@ -191,7 +185,12 @@ fun DetailsScreen(
                     DetailsTab.CERTIFICATE -> R.string.tab_certificate
                     DetailsTab.SIGNING -> R.string.tab_signing
                 }
-                Tab(selected = tab == entry, onClick = { onTabSelected(entry) }, text = { Text(stringResource(label)) })
+                Tab(
+                    selected = tab == entry,
+                    onClick = { onTabSelected(entry) },
+                    text = { Text(stringResource(label)) },
+                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
 
@@ -415,13 +414,7 @@ internal fun BackupDialog(
                     imeAction = ImeAction.Done,
                 )
                 if (passwordsKnown) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = includePasswords, onCheckedChange = { includePasswords = it })
-                        Text(
-                            stringResource(R.string.backup_include_passwords),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
+                    SwitchRow(stringResource(R.string.backup_include_passwords), includePasswords) { includePasswords = it }
                 }
                 Text(
                     stringResource(R.string.backup_openssl, KeystoreBackup.OPENSSL_DECRYPT_COMMAND),

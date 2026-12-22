@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -53,6 +54,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -101,25 +103,28 @@ fun FormScreen(
 ) {
     val form = state.form
     val step = state.generateStep
-    ScreenColumn(contentPadding, spacing = 16.dp) {
-        StepIndicator(step, onStepSelected)
-        when (step) {
-            GenerateStep.KEY -> KeyStep(state, onFormChange)
-            GenerateStep.CERTIFICATE -> CertificateStep(state, onFormChange, onApplyProfile, onSaveProfile)
-            GenerateStep.PASSWORD -> PasswordStep(state, onFormChange, onGenerateStorePassword, onGenerateKeyPassword)
-        }
-        state.generationError?.let {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-                Text(stringResource(R.string.form_generation_failed, it), modifier = Modifier.padding(16.dp))
+    // Keyed so each step starts at the top instead of inheriting the last one's scroll position.
+    key(step) {
+        ScreenColumn(contentPadding, spacing = 16.dp) {
+            StepIndicator(step, enabled = !state.generating, onSelect = onStepSelected)
+            when (step) {
+                GenerateStep.KEY -> KeyStep(state, onFormChange)
+                GenerateStep.CERTIFICATE -> CertificateStep(state, onFormChange, onApplyProfile, onSaveProfile)
+                GenerateStep.PASSWORD -> PasswordStep(state, onFormChange, onGenerateStorePassword, onGenerateKeyPassword)
             }
+            state.generationError?.let {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                    Text(stringResource(R.string.form_generation_failed, it), modifier = Modifier.padding(16.dp))
+                }
+            }
+            if (step == GenerateStep.PASSWORD) Summary(form)
         }
-        if (step == GenerateStep.PASSWORD) Summary(form)
     }
 }
 
 /** Numbered steps; finished ones can be tapped to go back to them. */
 @Composable
-private fun StepIndicator(current: GenerateStep, onSelect: (GenerateStep) -> Unit) {
+private fun StepIndicator(current: GenerateStep, enabled: Boolean, onSelect: (GenerateStep) -> Unit) {
     Row(verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth()) {
         GenerateStep.entries.forEachIndexed { index, step ->
             val done = step < current
@@ -137,7 +142,7 @@ private fun StepIndicator(current: GenerateStep, onSelect: (GenerateStep) -> Uni
                 modifier = Modifier
                     .weight(1f)
                     .clip(MaterialTheme.shapes.small)
-                    .clickable(enabled = done, role = Role.Tab) { onSelect(step) }
+                    .clickable(enabled = done && enabled, role = Role.Button) { onSelect(step) }
                     .padding(vertical = 4.dp)
                     .semantics(mergeDescendants = true) { stateDescription = stateText },
             ) {
@@ -184,8 +189,8 @@ private fun StepIndicator(current: GenerateStep, onSelect: (GenerateStep) -> Uni
 }
 
 @Composable
-private fun StepHeader(title: String, body: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+private fun StepHeader(title: String, body: String, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
         Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -221,7 +226,7 @@ private fun KeyStep(state: UiState, onFormChange: ((FormState) -> FormState) -> 
         isError = Field.ALIAS in errors,
         supportingText = { Text(errors[Field.ALIAS] ?: stringResource(R.string.form_alias_hint, form.fileName)) },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().showOnError(errors[Field.ALIAS]),
     )
 
     Text(stringResource(R.string.form_algorithm), style = MaterialTheme.typography.labelLarge)
@@ -257,7 +262,7 @@ private fun KeyStep(state: UiState, onFormChange: ((FormState) -> FormState) -> 
         isError = Field.VALIDITY in errors || state.showValidityWarning,
         supportingText = { Text(validityMessage) },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().showOnError(errors[Field.VALIDITY]),
     )
 }
 
@@ -310,7 +315,14 @@ private fun CertificateStep(
         )
     }
 
-    StepHeader(stringResource(R.string.step_certificate_title), stringResource(R.string.form_certificate_intro))
+    StepHeader(
+        stringResource(R.string.step_certificate_title),
+        stringResource(R.string.form_certificate_intro),
+        Modifier.showOnError(state.errors[Field.DISTINGUISHED_NAME]),
+    )
+    state.errors[Field.DISTINGUISHED_NAME]?.let {
+        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+    }
     ProfilePicker(
         profiles = state.profiles,
         selectedId = form.profileId,
@@ -318,9 +330,6 @@ private fun CertificateStep(
         onApply = onApplyProfile,
         onSaveNew = { showSaveProfile = true },
     )
-    state.errors[Field.DISTINGUISHED_NAME]?.let {
-        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-    }
     DistinguishedNameFields(
         dn = form.distinguishedName,
         countryError = state.errors[Field.COUNTRY_CODE],
@@ -376,7 +385,7 @@ private fun Summary(form: FormState) {
             stringResource(R.string.summary_validity),
             stringResource(R.string.summary_years, form.validityYears.ifEmpty { "?" }),
         )
-        SummaryRow(stringResource(R.string.label_owner), form.distinguishedName.toX500String())
+        SummaryRow(stringResource(R.string.label_owner), form.distinguishedName.displayLines().joinToString("\n"))
     }
 }
 
@@ -450,7 +459,7 @@ internal fun SwitchRow(text: String, checked: Boolean, onCheckedChange: (Boolean
         modifier = Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
-            .clickable(role = Role.Switch) { onCheckedChange(!checked) }
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
             .padding(vertical = 4.dp),
     ) {
         Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
@@ -481,7 +490,7 @@ internal fun DistinguishedNameFields(dn: DistinguishedName, countryError: String
                 capitalization = KeyboardCapitalization.Characters,
                 imeAction = ImeAction.Done,
             ),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().showOnError(countryError),
         )
     }
 }
@@ -540,7 +549,7 @@ internal fun PasswordField(
                 }
             }
         },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().showOnError(error),
     )
 }
 

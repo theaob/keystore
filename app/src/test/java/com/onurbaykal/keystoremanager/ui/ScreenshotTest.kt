@@ -251,23 +251,23 @@ class ScreenshotTest {
     @Test
     @Config(qualifiers = "w400dp-h1500dp-xhdpi")
     fun keystoreDetailsCertificate() {
-        show { open(Screen.Details(details())) }
-        selectTab("Certificate")
+        show {
+            open(Screen.Details(details()))
+            selectDetailsTab(DetailsTab.CERTIFICATE)
+        }
         saveScreen("03-details-certificate")
     }
 
     @Test
     @Config(qualifiers = "w400dp-h2200dp-xhdpi")
     fun keystoreDetailsSigning() {
-        show { open(Screen.Details(details())) }
-        selectTab("Signing")
+        show {
+            open(Screen.Details(details()))
+            selectDetailsTab(DetailsTab.SIGNING)
+        }
         saveScreen("03-details-signing")
     }
 
-    private fun selectTab(label: String) {
-        compose.onNodeWithText(label).performClick()
-        settle()
-    }
 
     @Test
     fun keystoreDetailsDark() {
@@ -335,8 +335,10 @@ class ScreenshotTest {
     @Test
     @Config(qualifiers = "w360dp-h2400dp-xxhdpi")
     fun playFingerprints() {
-        show { open(Screen.Details(details())) }
-        selectTab("Certificate")
+        show {
+            open(Screen.Details(details()))
+            selectDetailsTab(DetailsTab.CERTIFICATE)
+        }
         saveScrolledScreen("4_fingerprints", anchorText = "Fingerprints")
     }
 

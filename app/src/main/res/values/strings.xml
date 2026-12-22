@@ -50,8 +50,8 @@
     <string name="dn_cn">First and last name (CN)</string>
     <string name="dn_ou">Organizational unit (OU)</string>
     <string name="dn_o">Organization (O)</string>
-    <string name="dn_l">City or locality (L)</string>
-    <string name="dn_st">State or province (ST)</string>
+    <string name="dn_l">City (L)</string>
+    <string name="dn_st">State (ST)</string>
     <string name="dn_c">Country code (C)</string>
     <string name="dn_c_placeholder">e.g. US</string>
     <string name="form_generation_failed">Generation failed: %1$s</string>

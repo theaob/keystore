@@ -239,6 +239,8 @@ fun KeystoreApp(viewModel: KeystoreViewModel = viewModel()) {
                 vault = state.vault,
                 onKeepInApp = viewModel::keepInApp,
                 onKeystoreFileSaved = viewModel::keystoreFileSaved,
+                tab = state.detailsTab,
+                onTabSelected = viewModel::selectDetailsTab,
                 contentPadding = padding,
             )
         }

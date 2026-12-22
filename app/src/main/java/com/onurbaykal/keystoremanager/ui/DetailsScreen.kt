@@ -85,6 +85,8 @@ fun DetailsScreen(
     vault: VaultState,
     onKeepInApp: (KeystoreDetails) -> Unit,
     onKeystoreFileSaved: (KeystoreDetails) -> Unit,
+    tab: DetailsTab,
+    onTabSelected: (DetailsTab) -> Unit,
     contentPadding: PaddingValues,
 ) {
     val context = LocalContext.current
@@ -92,7 +94,6 @@ fun DetailsScreen(
     val info = keystore.info
     val dateFormat = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withZone(ZoneId.systemDefault()) }
     var showBackupDialog by rememberSaveable { mutableStateOf(false) }
-    var tab by rememberSaveable { mutableIntStateOf(0) }
 
     // Resolved here because the file-picker callbacks below aren't composable.
     val keystoreSavedMessage = stringResource(R.string.saved_keystore)
@@ -183,16 +184,21 @@ fun DetailsScreen(
             ErrorText(vault.error?.let { stringResource(R.string.details_keep_failed, it) })
         }
 
-        PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.surface) {
-            listOf(R.string.tab_passwords, R.string.tab_certificate, R.string.tab_signing).forEachIndexed { index, label ->
-                Tab(selected = tab == index, onClick = { tab = index }, text = { Text(stringResource(label)) })
+        PrimaryTabRow(selectedTabIndex = tab.ordinal, containerColor = MaterialTheme.colorScheme.surface) {
+            DetailsTab.entries.forEach { entry ->
+                val label = when (entry) {
+                    DetailsTab.PASSWORDS -> R.string.tab_passwords
+                    DetailsTab.CERTIFICATE -> R.string.tab_certificate
+                    DetailsTab.SIGNING -> R.string.tab_signing
+                }
+                Tab(selected = tab == entry, onClick = { onTabSelected(entry) }, text = { Text(stringResource(label)) })
             }
         }
 
         when (tab) {
-            0 -> PasswordsTab(details, dateFormat)
-            1 -> CertificateTab(details, dateFormat)
-            else -> SigningTab(details)
+            DetailsTab.PASSWORDS -> PasswordsTab(details, dateFormat)
+            DetailsTab.CERTIFICATE -> CertificateTab(details, dateFormat)
+            DetailsTab.SIGNING -> SigningTab(details)
         }
     }
 }

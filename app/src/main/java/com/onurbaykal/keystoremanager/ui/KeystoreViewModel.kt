@@ -142,6 +142,8 @@ sealed interface Screen {
 /** Screens reached from the bottom navigation bar. */
 val Screen.isTopLevel: Boolean get() = this == Screen.Home || this == Screen.Profiles || this == Screen.Settings
 
+enum class DetailsTab { PASSWORDS, CERTIFICATE, SIGNING }
+
 /** The steps of the new-keystore wizard, and the form fields each one holds. */
 enum class GenerateStep(val fields: Set<ValidationError.Field>) {
     KEY(setOf(ValidationError.Field.ALIAS, ValidationError.Field.VALIDITY)),
@@ -153,6 +155,8 @@ data class UiState(
     val screen: Screen = Screen.Home,
     val form: FormState = FormState(),
     val generateStep: GenerateStep = GenerateStep.KEY,
+    /** Selected tab on the details screen. */
+    val detailsTab: DetailsTab = DetailsTab.PASSWORDS,
     val errors: Map<ValidationError.Field, String> = emptyMap(),
     val generating: Boolean = false,
     val generationError: String? = null,
@@ -211,7 +215,13 @@ class KeystoreViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun open(screen: Screen) {
-        _state.update { it.copy(screen = screen, generateStep = GenerateStep.KEY, errors = emptyMap()) }
+        _state.update {
+            it.copy(screen = screen, generateStep = GenerateStep.KEY, detailsTab = DetailsTab.PASSWORDS, errors = emptyMap())
+        }
+    }
+
+    fun selectDetailsTab(tab: DetailsTab) {
+        _state.update { it.copy(detailsTab = tab) }
     }
 
     /** Switches bottom-navigation tab, forgetting any open keystore and typed passwords like [goHome]. */

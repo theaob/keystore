@@ -1,1 +1,1 @@
-First release: create JKS and PKCS12 keystores, keep them encrypted in the app behind your fingerprint or screen lock, make OpenSSL-compatible encrypted backups, and reuse certificate profiles.
+A fresh new design: tabs for Keystores, Profiles and Settings, a step-by-step wizard for new keystores, keystore details split into Passwords, Certificate and Signing tabs, and a backup status overview on the home screen.
